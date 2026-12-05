@@ -257,6 +257,13 @@ ponovo (korak *Virtuelno okruženje*) ili izaberi pravi interpreter / kernel.
 Komandna linija ne vidi nove programe dok je ne zatvoriš i ponovo otvoriš. Na Windows-u ponekad
 treba i odjava sa naloga.
 
+**`jupyter lab` u pregledaču traži lozinku (*Password or token*).**
+To nije lozinka tvog naloga, već jednokratni token koji Jupyter pravi pri svakom pokretanju.
+U terminalu u kome si pokrenuo/la `jupyter lab` potraži red
+`http://localhost:8888/lab?token=…` i otvori ceo taj link (ili u polje upiši samo deo posle
+`token=`). Ako je ispis odskrolovao, `jupyter server list` ga ponovo ispisuje. Za stalnu
+lozinku umesto tokena pokreni jednom `jupyter lab password`.
+
 **Video se napravi, ali umesto slova đ (ili č, ć, š, ž) stoji prazno mesto ili greška.**
 Fali LaTeX paket `lmodern` ili podrška za T1 kodiranje: na Debian/Ubuntu
 `sudo apt install lmodern texlive-fonts-recommended`; u MiKTeX-u uključi automatsku instalaciju
