@@ -149,8 +149,9 @@ perpendicular to the axis must simplify to 0.
 
 ### D7. Symbolic assembly and display
 `System` builds the evaluation point as a sympy 3-vector, sums the sources' `E_sym`/`V_sym`, and then
-simplifies. Expressions with `count_ops ≤ 300` get `sympy.simplify`; larger ones only get `together`
-and `cancel`, so simplification cannot hang. Formulas are printed with a custom printer that writes
+simplifies. Expressions with `count_ops ≤ 300` get `sympy.simplify`; larger ones are left as they are, so
+simplification cannot hang. (`together` + `cancel`, the first plan for large ones, took about 9 s on
+a sum of 60 fractions and made the formula longer.) Formulas are printed with a custom printer that writes
 `atan` as `arctg`, `log` as `ln` and `epsilon_0` as `ε₀`, matching the book's notation. The LaTeX
 printer uses the same mapping (`\operatorname{arctg}`). `ε₀` is a symbol in formulas. A numeric `ε_r`
 appears as its number, and a Param `ε_r` as its symbol.

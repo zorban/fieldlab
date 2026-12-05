@@ -1,0 +1,266 @@
+# Instalacija FieldLab-a
+
+Ovo uputstvo te vodi od praznog računara do prvog računa i prvog 3D crteža.
+Treba ti oko pola sata (najviše odlazi na preuzimanje LaTeX-a).
+
+FieldLab ima dva dela:
+
+- **računanje** (`E`, `V`, `U`, sile, formule) radi čim instaliraš Python i FieldLab;
+- **crtanje** (3D scene i animacije) dodatno traži Manim, ffmpeg i LaTeX.
+
+Ako ti za sada treba samo računanje, pređi na odeljak
+[Samo računanje](#samo-računanje-bez-crtanja).
+
+## Šta ti treba
+
+| Alat | Za šta služi |
+|---|---|
+| Python **3.13** (radi i 3.12) | jezik u kome pišeš zadatke |
+| Git | preuzimanje FieldLab-a sa GitHub-a |
+| ffmpeg | pravljenje video zapisa |
+| LaTeX (MiKTeX, MacTeX ili TeX Live) | formule i natpisi sa slovima č, ć, š, ž, đ |
+
+> **Zašto baš Python 3.13?** Manim zavisi od biblioteka pisanih u C-u (pycairo, manimpango).
+> Za Python 3.13 na Windows-u one dolaze gotove, a za 3.14 još ne, pa bi instalacija pokušala
+> da ih prevodi i verovatno pala. Ako već imaš 3.14, instaliraj 3.13 pored njega; mogu da žive
+> zajedno.
+
+U komandama ispod, `$` označava komandnu liniju (Terminal); ne kucaš ga.
+
+---
+
+## Windows
+
+1. **Python 3.13.** Najlakše iz PowerShell-a:
+
+   ```
+   $ winget install Python.Python.3.13
+   ```
+
+   Ili preuzmi instalaciju sa <https://www.python.org/downloads/> i tokom instalacije štikliraj
+   **Add python.exe to PATH**.
+
+2. **Git i ffmpeg:**
+
+   ```
+   $ winget install Git.Git
+   $ winget install Gyan.FFmpeg
+   ```
+
+3. **MiKTeX** (LaTeX):
+
+   ```
+   $ winget install MiKTeX.MiKTeX
+   ```
+
+   Zatim otvori **MiKTeX Console**, idi na *Settings* i za *You can choose whether missing packages
+   are to be installed on-the-fly* izaberi **Always install missing packages on-the-fly**.
+   Bez toga će te MiKTeX prvi put prekidati prozorima za svaki paket koji fali.
+
+4. **Zatvori i ponovo otvori PowerShell**, da bi video nove programe.
+
+5. **Virtuelno okruženje** (zasebna fascikla za FieldLab i njegove biblioteke):
+
+   ```
+   $ py -3.13 -m venv $HOME\fieldlab-env
+   $ $HOME\fieldlab-env\Scripts\Activate.ps1
+   ```
+
+   Ako PowerShell odbije da pokrene skriptu, jednom pokreni
+   `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` pa probaj ponovo.
+   Kada je okruženje aktivno, na početku reda piše `(fieldlab-env)`.
+
+Dalje idi na [Instalacija FieldLab-a](#instalacija-fieldlab-a-1).
+
+---
+
+## macOS
+
+1. **Homebrew**, ako ga nemaš: uputstvo na <https://brew.sh>.
+
+2. **Python, Git, ffmpeg i biblioteke za crtanje:**
+
+   ```
+   $ brew install python@3.13 git ffmpeg cairo pango pkg-config
+   ```
+
+3. **LaTeX.** Najjednostavnije je MacTeX (veliki je, oko 5 GB):
+
+   ```
+   $ brew install --cask mactex-no-gui
+   ```
+
+   Posle instalacije zatvori i ponovo otvori Terminal.
+
+4. **Virtuelno okruženje:**
+
+   ```
+   $ python3.13 -m venv ~/fieldlab-env
+   $ source ~/fieldlab-env/bin/activate
+   ```
+
+Dalje idi na [Instalacija FieldLab-a](#instalacija-fieldlab-a-1).
+
+---
+
+## Linux
+
+Na Linux-u se pycairo i manimpango uvek prevode iz izvornog koda, pa su potrebni i paketi za
+razvoj (`-dev`).
+
+**Debian / Ubuntu:**
+
+```
+$ sudo apt update
+$ sudo apt install python3 python3-venv python3-dev build-essential pkg-config \
+      libcairo2-dev libpango1.0-dev ffmpeg git \
+      texlive texlive-latex-extra texlive-fonts-recommended lmodern dvisvgm
+```
+
+**Fedora:**
+
+```
+$ sudo dnf install python3 python3-devel gcc pkgconf-pkg-config cairo-devel pango-devel \
+      ffmpeg-free git texlive-scheme-medium
+```
+
+Proveri verziju: `python3 --version` mora biti 3.12 ili 3.13. Ako tvoja distribucija ima samo
+neku drugu verziju, instaliraj [uv](https://docs.astral.sh/uv/) i u koraku ispod koristi
+`uv venv --seed --python 3.13 ~/fieldlab-env` umesto `python3 -m venv ...`
+(`--seed` dodaje `pip` u okruženje).
+
+**Virtuelno okruženje:**
+
+```
+$ python3 -m venv ~/fieldlab-env
+$ source ~/fieldlab-env/bin/activate
+```
+
+---
+
+## Instalacija FieldLab-a
+
+U aktivnom virtuelnom okruženju (na početku reda piše `(fieldlab-env)`):
+
+```
+$ python -m pip install --upgrade pip
+$ pip install "fieldlab[viz] @ git+https://github.com/zorban/fieldlab"
+```
+
+Ovo traje nekoliko minuta (na Linux-u i macOS-u se tada prevode pycairo i manimpango).
+
+### Provera
+
+```
+$ python -m fieldlab.doctor --viz
+```
+
+Svaki red treba da počinje sa `[OK]`. Red sa `[MISSING]` ili `[WARN]` kaže šta fali i kako da
+to popraviš.
+
+### Prvi 3D crtež
+
+```
+$ python -m fieldlab.viz.hello
+```
+
+Posle desetak sekundi ispisuje putanju do videa, na primer
+`media/videos/480p15/HelloFieldLab.mp4`. Otvori ga: treba da vidiš koordinatne ose, crveno i
+plavo naelektrisanje i natpis „Električno polje — č ć š ž đ”. Ako su sva slova tu, LaTeX je
+podešen kako treba.
+
+---
+
+## Samo računanje (bez crtanja)
+
+Ako ti trebaju samo brojevi i formule, dovoljan je Python (3.12 ili 3.13) i Git:
+
+```
+$ pip install "fieldlab @ git+https://github.com/zorban/fieldlab"
+$ python -m fieldlab.doctor
+```
+
+`doctor` će za Manim, ffmpeg i LaTeX ispisati `[WARN]`; to je u redu dok ne crtaš.
+
+---
+
+## Prvi zadatak
+
+Napravi fajl `zadatak_004.py` (zadatak 4 iz prve glave Zbirke: tri tačkasta naelektrisanja):
+
+```python
+from fieldlab import PointCharge, System
+from fieldlab.units import m, pC
+
+
+def main():
+    a = 0.2 * m
+    s = System(medium="air")
+    s.add(PointCharge(20 * pC, at=(-a, 0, 0), name="Q1"))
+    s.add(PointCharge(20 * pC, at=(a, 0, 0), name="Q2"))
+    q3 = s.add(PointCharge(-50 * pC, at=(0, 2 * a, 0), name="Q3"))
+    print(s.force_on(q3))
+
+
+if __name__ == "__main__":
+    main()
+```
+
+```
+$ python zadatak_004.py
+F = (0, -8.04e-11, 0) N
+```
+
+> **Zašto `if __name__ == "__main__":`?** Kada FieldLab traži formulu za neravnomerno
+> raspoređeno naelektrisanje, sympy integral računa u posebnom procesu (da bi mogao da ga prekine
+> ako traje predugo). Na Windows-u i macOS-u taj proces ponovo učitava tvoj fajl, pa kod mora da
+> bude unutar ovog `if`-a. U Jupyter-u ovo ne treba.
+
+---
+
+## VS Code
+
+1. Instaliraj VS Code i u njemu ekstenziju **Python** (Microsoft).
+2. Otvori fasciklu u kojoj držiš zadatke (*File → Open Folder*).
+3. `Ctrl+Shift+P` → **Python: Select Interpreter** → izaberi `fieldlab-env`
+   (ako ga nema na listi: *Enter interpreter path* i izaberi
+   `fieldlab-env\Scripts\python.exe` na Windows-u, odnosno `fieldlab-env/bin/python` drugde).
+4. Otvori `zadatak_004.py` i klikni ▷ (*Run Python File*) gore desno.
+
+## Jupyter
+
+U aktivnom okruženju:
+
+```
+$ pip install jupyterlab ipykernel
+$ python -m ipykernel install --user --name fieldlab --display-name "FieldLab"
+$ jupyter lab
+```
+
+U novoj svesci izaberi kernel **FieldLab**. Isti kernel vidi i VS Code kada otvoriš `.ipynb` fajl.
+
+---
+
+## Česte greške
+
+**`pip` javlja grešku pri prevođenju `pycairo` ili `manimpango`**
+(`Dependency "cairo" not found`, `pkg-config not found`, `pango` …).
+Fale paketi za razvoj: na Linux-u ponovo pokreni `apt`/`dnf` komandu iznad, na macOS-u
+`brew install cairo pango pkg-config`. Na Windows-u proveri da koristiš Python **3.13**
+(`python --version`); za 3.14 gotovi paketi još ne postoje.
+
+**`No module named 'fieldlab'` ili `No module named 'manim'`.**
+Virtuelno okruženje nije aktivno, ili VS Code / Jupyter koristi drugi Python. Aktiviraj ga
+ponovo (korak *Virtuelno okruženje*) ili izaberi pravi interpreter / kernel.
+
+**`doctor` kaže da fali `ffmpeg`, `latex` ili `dvisvgm`, a instaliran(a) si ga.**
+Komandna linija ne vidi nove programe dok je ne zatvoriš i ponovo otvoriš. Na Windows-u ponekad
+treba i odjava sa naloga.
+
+**Video se napravi, ali umesto slova đ (ili č, ć, š, ž) stoji prazno mesto ili greška.**
+Fali LaTeX paket `lmodern` ili podrška za T1 kodiranje: na Debian/Ubuntu
+`sudo apt install lmodern texlive-fonts-recommended`; u MiKTeX-u uključi automatsku instalaciju
+paketa (Windows, korak 3).
+
+**`Permission denied` / `Repository not found` pri instalaciji sa GitHub-a.**
+Dok je repozitorijum privatan, potreban ti je pristup: javi se nastavniku ili asistentu.

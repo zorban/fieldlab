@@ -1,0 +1,57 @@
+[project]
+name = "fieldlab"
+version = "0.1.0.dev0"
+description = "An electrostatics construction kit for OET1 students: rebuild exam problems as short Python programs, compute E, V, U and forces, and visualise them with Manim CE."
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [{ name = "FieldLab authors" }]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Physics",
+    "Topic :: Education",
+]
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.13",
+    "sympy>=1.13",
+]
+
+[project.optional-dependencies]
+viz = ["manim>=0.19"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/fieldlab"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "viz: needs manim, ffmpeg and LaTeX (skipped when they are missing)",
+    "slow: takes more than a few seconds",
+]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "RUF"]
+ignore = [
+    "E741",   # physics names like `l` are fine
+    "RUF001", # Greek letters and the prime sign in strings are intended
+    "RUF002",
+    "RUF003",
+]
