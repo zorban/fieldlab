@@ -1,0 +1,21 @@
+# Private reference material (copyrighted book and exam PDFs) - never commit
+scratch/
+
+# Manim output
+media/
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
