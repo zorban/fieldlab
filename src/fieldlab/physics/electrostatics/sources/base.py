@@ -46,6 +46,8 @@ class Source(ABC):
     singular_V = True
     #: Size used for the "on the body" tolerance; None means use ABS_TOL.
     size: float | None = None
+    #: True when the uniform-density numeric path is a closed-form array expression.
+    _closed_form_numeric = True
 
     density: Density
     name: str | None
@@ -119,6 +121,14 @@ class Source(ABC):
     @property
     def symbolic(self) -> bool:
         return bool(self._params)
+
+    @property
+    def vectorised(self) -> bool:
+        """True when ``E_num``/``V_num`` are closed-form array expressions for this source, so
+        evaluating them at many points is fast (drawing uses this; design D4 of first-visuals).
+        Sources that integrate numerically per point (arcs, discs, non-uniform densities) are
+        not vectorised."""
+        return self._closed_form_numeric and self.density.uniform
 
     # -- singular points --------------------------------------------------------------------------
     def tolerance(self) -> float:

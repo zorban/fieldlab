@@ -59,6 +59,11 @@ class Arc(_Circular):
             self._ring = Ring(radius, Q_prime=self.density.value, center=center,
                               normal=normal, zero_direction=zero_direction)
 
+    @property
+    def vectorised(self) -> bool:
+        """Only a full uniform arc (a ring) has a closed-form field off its axis."""
+        return self._ring is not None
+
     # -- geometry ---------------------------------------------------------------------------------
     def _inside(self, azimuth):
         return (azimuth - self.phi1) % (2 * np.pi) <= self.span * (1 + 1e-15)

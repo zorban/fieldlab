@@ -1,0 +1,86 @@
+"""System.view() and the View object (system-view spec; design D2, D13)."""
+
+import pytest
+
+from fieldlab import InvalidInputError, PointCharge, System, settings
+from fieldlab.units import m, pC
+
+pytestmark = pytest.mark.viz
+A = 0.2 * m
+
+
+def problem_4():
+    s = System()
+    s.add(PointCharge(20 * pC, at=(-A, 0, 0), name="Q1"))
+    s.add(PointCharge(20 * pC, at=(A, 0, 0), name="Q2"))
+    q3 = s.add(PointCharge(-50 * pC, at=(0, 2 * A, 0), name="Q3"))
+    return s, q3
+
+
+def test_empty_system():
+    with pytest.raises(InvalidInputError, match="no sources to draw"):
+        System().view()
+
+
+def test_source_added_later_is_drawn():
+    s, _ = problem_4()
+    view = s.view()
+    s.add(PointCharge(1 * pC, at=(0, -A, 0), name="Q4"))
+    names = [b.name for b in view.compute().bodies]
+    assert names == ["Q1", "Q2", "Q3", "Q4"]
+
+
+def test_chaining_returns_the_view():
+    s, _ = problem_4()
+    view = s.view()
+    assert view.title("x") is view and view.camera(phi=0, theta=-90) is view
+
+
+def test_camera_in_cross_section_is_an_error():
+    s, _ = problem_4()
+    with pytest.raises(InvalidInputError, match="face-on"):
+        s.view(cross_section="z=0").camera(phi=10)
+
+
+def test_default_cross_section_title():
+    s, _ = problem_4()
+    assert s.view(cross_section="z=0").compute().title == [
+        ("text", "Пресек "), ("math", "z"), ("text", " = "), ("math", "0")]
+    assert s.view(cross_section="z=0", alphabet="latin").compute().title[0] == ("text",
+                                                                                "Presek ")
+
+
+def test_title_replaces_default_and_keeps_formulas():
+    s, _ = problem_4()
+    view = s.view(cross_section="z=0").title("Сила на $Q_3$")
+    assert view.compute().title == [("text", "Сила на "), ("math", "Q_3")]
+
+
+def test_alphabet_setting_and_precedence(monkeypatch):
+    s, _ = problem_4()
+    assert s.view().alphabet == "cyrillic"
+    monkeypatch.setattr(settings, "alphabet", "latin")
+    assert s.view().alphabet == "latin"
+    assert s.view(alphabet="cyrillic").alphabet == "cyrillic"
+
+
+def test_unknown_alphabet():
+    s, _ = problem_4()
+    with pytest.raises(InvalidInputError, match=r'"cyrillic".*"latin"'):
+        s.view(alphabet="greek")
+
+
+def test_axes_labels_keep_latin_symbols_and_unit():
+    s = System()
+    s.add(PointCharge(1 * pC, at=(-0.05, 0, 0)))
+    s.add(PointCharge(1 * pC, at=(0.05, 0, 0)))
+    c = s.view().compute()
+    assert c.unit[0] == "cm"
+    assert [a.label_tex for a in c.axes] == [r"x\ [\mathrm{cm}]", r"y\ [\mathrm{cm}]",
+                                            r"z\ [\mathrm{cm}]"]
+    assert [a.index for a in s.view(cross_section="y=0").compute().axes] == [0, 2]
+
+
+def test_legend_off():
+    s, _ = problem_4()
+    assert s.view(legend=False).compute().legend == []

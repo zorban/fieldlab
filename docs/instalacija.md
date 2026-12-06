@@ -113,7 +113,7 @@ razvoj (`-dev`).
 ```
 $ sudo apt update
 $ sudo apt install python3 python3-venv python3-dev build-essential pkg-config \
-      libcairo2-dev libpango1.0-dev ffmpeg git \
+      libcairo2-dev libpango1.0-dev ffmpeg git fonts-dejavu \
       texlive texlive-latex-extra texlive-fonts-recommended lmodern dvisvgm
 ```
 
@@ -121,7 +121,7 @@ $ sudo apt install python3 python3-venv python3-dev build-essential pkg-config \
 
 ```
 $ sudo dnf install python3 python3-devel gcc pkgconf-pkg-config cairo-devel pango-devel \
-      ffmpeg-free git texlive-scheme-medium
+      ffmpeg-free git dejavu-sans-fonts texlive-scheme-medium
 ```
 
 Proveri verziju: `python3 --version` mora biti 3.12 ili 3.13. Ako tvoja distribucija ima samo
@@ -148,6 +148,13 @@ $ pip install "fieldlab[viz] @ git+https://github.com/zorban/fieldlab"
 ```
 
 Ovo traje nekoliko minuta (na Linux-u i macOS-u se tada prevode pycairo i manimpango).
+
+> **Već imaš stariju verziju?** Ponovo instaliraj FieldLab sa dodatkom `viz`, jer crtanje
+> sada koristi i paket contourpy:
+>
+> ```
+> $ pip install --upgrade "fieldlab[viz] @ git+https://github.com/zorban/fieldlab"
+> ```
 
 ### Provera
 
@@ -215,6 +222,68 @@ F = (0, -8.04e-11, 0) N
 > raspoređeno naelektrisanje, sympy integral računa u posebnom procesu (da bi mogao da ga prekine
 > ako traje predugo). Na Windows-u i macOS-u taj proces ponovo učitava tvoj fajl, pa kod mora da
 > bude unutar ovog `if`-a. U Jupyter-u ovo ne treba.
+
+---
+
+## Prva slika
+
+Dopuni `zadatak_004.py` tako da i nacrta sistem:
+
+```python
+from fieldlab import PointCharge, System
+from fieldlab.units import m, pC
+
+
+def main():
+    a = 0.2 * m
+    s = System(medium="air")
+    s.add(PointCharge(20 * pC, at=(-a, 0, 0), name="Q1"))
+    s.add(PointCharge(20 * pC, at=(a, 0, 0), name="Q2"))
+    q3 = s.add(PointCharge(-50 * pC, at=(0, 2 * a, 0), name="Q3"))
+    print(s.force_on(q3))
+
+    view = s.view()
+    view.field_lines()
+    view.forces(on=q3)
+    view.show()                                # brza slika, sama se otvara
+    print(view.render("zadatak_004.mp4"))      # video: naelektrisanja, linije polja, sila
+
+
+if __name__ == "__main__":
+    main()
+```
+
+```
+$ python zadatak_004.py
+F = (0, -8.04e-11, 0) N
+/home/marko/zadaci/zadatak_004.mp4
+```
+
+`view.show()` za nekoliko sekundi napravi sliku `media/fieldlab_preview.png` i otvori je (u
+Jupyter-u se slika pojavi ispod ćelije). `view.render(...)` pravi video `.mp4` (ili `.gif`, ili
+sliku `.png`) i ispisuje gde je sačuvan; to traje oko pola minuta. Na videu se pojave
+naelektrisanja, pa linije polja, pa sila na Q3, a kamera na kraju obiđe ceo sistem.
+
+Presek u ravni `z = 0` (sa ekvipotencijalnim linijama i vektorima polja):
+
+```python
+    view = s.view(cross_section="z=0")
+    view.field_lines()
+    view.equipotentials(labels=True)
+    view.field_vectors()
+    view.forces(on=q3)
+    view.show()
+```
+
+**Ćirilica ili latinica.** Reči na slici (legenda, naslovi) su podrazumevano na ćirilici, a
+oznake i formule (`Q₁`, `F`, `z = 0`) su latinične, kao u Zbirci. Za latinicu napiši
+`s.view(alphabet="latin")`, ili jednom, na početku programa ili sveske:
+
+```python
+import fieldlab
+
+fieldlab.settings.alphabet = "latin"
+```
 
 ---
 

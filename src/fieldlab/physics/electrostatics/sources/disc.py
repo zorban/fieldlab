@@ -34,6 +34,7 @@ class Disc(_Circular):
 
     auto_prefix = "Disc"
     body = "Disc"
+    _closed_form_numeric = False  # off the axis: quadrature per point
 
     def __init__(self, radius, Q=None, *, rho_s=None, center=(0, 0, 0), normal=(0, 0, 1),
                  zero_direction=None, name: str | None = None):

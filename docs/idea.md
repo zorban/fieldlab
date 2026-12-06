@@ -121,9 +121,12 @@ s.view().explain("gauss", r=(0, 1.2 * b))
 
 - **Speak the course's language.** Parameters and defaults follow the book and the exam
   wording. Coordinates are given the way the exam gives them.
-- **English in code, Serbian Latin on screen.** Class, method and parameter names are in English
-  (`PointCharge`, `force_on`). Everything drawn on screen is in Serbian Latin: labels, titles and
-  result panels, for example "Sila na Q3", "Ekvipotencijalne površi", "Napon U_AB".
+- **English in code, Serbian on screen.** Class, method and parameter names are in English
+  (`PointCharge`, `force_on`). The words drawn on screen (titles, the legend and result panels)
+  are in Serbian Cyrillic by default, for example "Сила на Q₃", "Еквипотенцијалне површи",
+  "Напон U_AB"; Serbian Latin ("Sila na Q₃") is one setting away. Symbols stay in Latin and Greek
+  letters in both alphabets, as in the book: charge and point names, `E`, `V`, `F`, `ρ_s`,
+  formulas, axis letters and units.
 - **Formulas as well as numbers.** Exam answers are formulas, so every result carries a number and,
   where a closed form exists, a formula in the problem's own symbols (`Param("a", 5 * mm)` supplies
   both the symbol and the value). When there is no closed form, the result says so and gives the
@@ -296,9 +299,9 @@ are not distributed.
 | Project and package name | **FieldLab**, package `fieldlab`. Chosen so the project can later grow to magnetic and electromagnetic fields |
 | Rendering engine | Manim Community Edition |
 | Names in code | English (`PointCharge`, `ConductingPlane`, `force_on`) |
-| On-screen labels | Serbian Latin, including the letters č, ć, š, ž and đ. The LaTeX setup must render these correctly |
+| On-screen labels | Serbian Cyrillic by default (including ђ, ћ, љ, њ, џ, ј), Serbian Latin optional (č, ć, š, ž, đ). Symbols, formulas, names and units in Latin letters as in the book. Words are typeset with system fonts, symbols with LaTeX |
 | Docstrings and error messages | English, to match the code |
-| Tutorial and the gallery's explanations | Serbian Latin, to match what students see on screen and in the course |
+| Tutorial and the gallery's explanations | Serbian Latin, to match the course; the on-screen text can be switched to Latin to match the tutorial |
 | Results | Numbers always; formulas too wherever a closed form exists |
 | Distribution | Installed from the Git repository; not published on PyPI |
 | Gallery source | The book only. The handwritten exams are not transcribed |

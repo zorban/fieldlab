@@ -24,6 +24,7 @@ from importlib.metadata import version as _version
 
 from fieldlab.errors import (
     FieldLabError,
+    FieldLabWarning,
     InvalidInputError,
     NotSupportedError,
     ReferenceRequiredError,
@@ -54,6 +55,7 @@ __all__ = [
     "Ball",
     "Disc",
     "FieldLabError",
+    "FieldLabWarning",
     "InfiniteLine",
     "InvalidInputError",
     "LineSegment",

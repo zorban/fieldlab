@@ -254,12 +254,8 @@ class System:
 
         return self._result(ScalarResult, "U", "V", [a, b], values, formula)
 
-    def force_on(self, source: Source) -> VectorResult:
-        """Force [N] on ``source`` from all the other sources in the system.
-
-        A point charge gets Q·E (with a formula when available); a finite body is integrated
-        over numerically. Forces on infinite bodies are not supported yet.
-        """
+    def _check_force_target(self, source) -> None:
+        """The errors of ``force_on`` for a source it cannot take (also used by drawing)."""
         if not any(s is source for s in self.sources):
             raise InvalidInputError(
                 f"{source!r} is not in this system; add it with System.add first"
@@ -268,6 +264,14 @@ class System:
             raise NotSupportedError(
                 f"forces on infinite bodies ({source.body}) are not supported yet"
             )
+
+    def force_on(self, source: Source) -> VectorResult:
+        """Force [N] on ``source`` from all the other sources in the system.
+
+        A point charge gets Q·E (with a formula when available); a finite body is integrated
+        over numerically. Forces on infinite bodies are not supported yet.
+        """
+        self._check_force_target(source)
         others = [s for s in self.sources if s is not source]
         params = self._params()
         symbolic = self._symbolic()
@@ -284,6 +288,36 @@ class System:
         value = source.integrate_charge(lambda nodes: self._E_values(nodes, others))
         return VectorResult("F", "N", np.asarray(value, dtype=float), None,
                             numeric_only=symbolic, params=params)
+
+    # -- drawing ----------------------------------------------------------------------------------
+    def view(self, cross_section=None, *, region=None, legend: bool = True, labels: bool = True,
+             alphabet: str | None = None):
+        """A drawing of this system (needs the ``viz`` extra: Manim CE, ffmpeg and LaTeX).
+
+        Example (book problem 4, chapter 1)::
+
+            from fieldlab import PointCharge, System
+            from fieldlab.units import m, pC
+            a = 0.2 * m
+            s = System()
+            s.add(PointCharge(20 * pC, at=(-a, 0, 0), name="Q1"))
+            s.add(PointCharge(20 * pC, at=(a, 0, 0), name="Q2"))
+            q3 = s.add(PointCharge(-50 * pC, at=(0, 2 * a, 0), name="Q3"))
+            view = s.view()                    # 3D; s.view(cross_section="z=0") for a 2D cut
+            view.field_lines()
+            view.forces(on=q3)
+            view.show()                        # quick preview; view.render("zadatak_004.mp4")
+
+        ``cross_section`` is a plane such as ``"z=0"`` or ``("y", h)``. ``region`` is
+        ``((x1, x2), (y1, y2), (z1, z2))`` in metres (default: fitted to the system).
+        ``legend`` and ``labels`` turn the legend and the body names on or off. On-screen words
+        are in Serbian Cyrillic; ``alphabet="latin"`` (or ``fieldlab.settings.alphabet``)
+        switches them to Serbian Latin. Names and formulas always use Latin letters.
+        """
+        from fieldlab.viz.view import View  # imported here: calculations never load manim
+
+        return View(self, cross_section=cross_section, region=region, legend=legend,
+                    labels=labels, alphabet=alphabet)
 
     def __repr__(self) -> str:
         names = ", ".join(n for _, n in self._entries) or "empty"

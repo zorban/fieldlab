@@ -76,8 +76,23 @@ class NotSupportedError(FieldLabError, NotImplementedError):
     """
 
 
+class FieldLabWarning(UserWarning):
+    """Something is drawn or calculated, but it may not show what you expect.
+
+    For example, a cross-section through a plane that is not a plane of symmetry shows only the
+    in-plane part of the field.
+
+    Example (turn these warnings into errors)::
+
+        import warnings
+        from fieldlab import FieldLabWarning
+        warnings.simplefilter("error", FieldLabWarning)
+    """
+
+
 __all__ = [
     "FieldLabError",
+    "FieldLabWarning",
     "InvalidInputError",
     "NotSupportedError",
     "ReferenceRequiredError",

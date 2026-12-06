@@ -153,6 +153,22 @@ class Strip(Source):
             out[i] = k * quad_vec(f, self.u1, self.u2, points=points, **QUAD)[0]
         return out
 
+    def line_elements(self, n: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """The strip as ``n`` parallel infinite lines (Gauss–Legendre nodes across the width).
+
+        Returns a point on each line (N×3), the common direction of the lines (along the
+        strip's length) and each line's charge per unit length ``Q′ = ρ_s(u)·w``. Summing the
+        lines' fields approximates the strip's field away from it (used for drawing).
+        """
+        t, w = np.polynomial.legendre.leggauss(n)
+        half = (self.u2 - self.u1) / 2
+        u = self.u1 + half * (t + 1)
+        pts = np.zeros((n, 3))
+        pts[:, self.width_axis] = u
+        pts[:, self.plane_axis] = self.plane
+        q_prime = self.density(**{self.width_name: u}) * w * half
+        return pts, self._unit(self.length_axis), q_prime
+
     # -- formulas ---------------------------------------------------------------------------------
     def _sym_uw(self, p):
         return p[self.width_axis], sympy.simplify(p[self.plane_axis] - self.plane_sym)

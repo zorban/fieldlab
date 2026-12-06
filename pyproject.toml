@@ -19,10 +19,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-viz = ["manim>=0.19"]
+viz = ["manim>=0.19", "contourpy>=1.2"]
 
 [dependency-groups]
 dev = [
+    "contourpy>=1.2",
     "pytest>=8",
     "ruff>=0.6",
 ]
