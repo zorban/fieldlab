@@ -87,5 +87,8 @@ uv run pytest                        # rendering tests are skipped if manim/LaTe
 uv run ruff check
 ```
 
+Raise `version` in `pyproject.toml` with every phase (0.2 is "first visuals"): `pip install
+--upgrade` from Git only replaces an installed FieldLab when the version number is higher.
+
 The idea, scope and roadmap are in [docs/idea.md](docs/idea.md). Changes are planned with
 [OpenSpec](https://github.com/Fission-AI/OpenSpec) in [openspec/](openspec/).
