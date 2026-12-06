@@ -76,6 +76,24 @@ class NotSupportedError(FieldLabError, NotImplementedError):
     """
 
 
+class DisplayError(FieldLabError, RuntimeError):
+    """A window cannot be opened: there is no graphical display or no usable OpenGL.
+
+    This happens over SSH, on a server, or in WSL without a desktop. Images and videos still work.
+
+    Example::
+
+        from fieldlab import DisplayError, PointCharge, System
+        s = System()
+        s.add(PointCharge(1e-9))
+        view = s.view()
+        try:
+            view.window()
+        except DisplayError as err:
+            print(err)                    # suggests view.show() or view.render(...)
+    """
+
+
 class FieldLabWarning(UserWarning):
     """Something is drawn or calculated, but it may not show what you expect.
 
@@ -91,6 +109,7 @@ class FieldLabWarning(UserWarning):
 
 
 __all__ = [
+    "DisplayError",
     "FieldLabError",
     "FieldLabWarning",
     "InvalidInputError",

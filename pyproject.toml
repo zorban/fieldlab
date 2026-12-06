@@ -1,6 +1,6 @@
 [project]
 name = "fieldlab"
-version = "0.2.0.dev0"
+version = "0.3.0.dev0"
 description = "An electrostatics construction kit for OET1 students: rebuild exam problems as short Python programs, compute E, V, U and forces, and visualise them with Manim CE."
 readme = "README.md"
 requires-python = ">=3.12"
@@ -40,6 +40,7 @@ testpaths = ["tests"]
 markers = [
     "viz: needs manim, ffmpeg and LaTeX (skipped when they are missing)",
     "slow: takes more than a few seconds",
+    "opengl: needs an OpenGL 3.3 context (skipped when none can be created)",
 ]
 addopts = "-ra"
 

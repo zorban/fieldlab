@@ -5,6 +5,10 @@ builds Mobjects.
 surfaces (low resolution); arrows, field lines, contours and tubes are flat VMobjects placed in
 space, which the Cairo renderer draws 10–100× faster than ``Arrow3D``/``Line3D``.
 Words are Pango text in the view's alphabet; names and formulas are LaTeX (always Latin).
+
+The same builder serves both of Manim's renderers: Cairo for ``show()``, ``render()`` and
+``scene_class()``, OpenGL for the interactive ``window()``. Where they differ (plain VMobjects,
+labels that face the camera, overlays fixed on the screen) the builder asks which one is active.
 """
 
 from __future__ import annotations
@@ -22,6 +26,12 @@ LEGEND_SIZE = 20
 LABEL_SIZE = 26
 TICK_SIZE = 16
 ORBIT_SECONDS = 8.0
+#: Anti-aliasing margin for text under OpenGL (pixels). OpenGL widens every filled shape by
+#: Manim's 1.5, which makes small glyphs look bold; 0.25 is close to Cairo's letter weight, and 0
+#: loses thin strokes such as minus signs.
+OPENGL_TEXT_ANTI_ALIAS = 0.25
+#: OpenGL's camera angle θ is measured from a different axis than Cairo's (degrees to add).
+OPENGL_THETA_OFFSET = 90.0
 LAYER_SECONDS = 1.2
 #: Legend rows wider than this (scene units) are wrapped onto more lines.
 LEGEND_MAX_WIDTH = 4.6
@@ -64,8 +74,10 @@ def rich_text(parts, font_size: float = LEGEND_SIZE, color: str = style.TEXT_COL
 
 
 def _outlined(m, mob):
-    """A dark outline behind a label, so it stays readable over lines and arrows."""
-    mob.set_stroke(m.config.background_color, width=4, background=True)
+    """A dark outline behind a label, so it stays readable over lines and arrows (Cairo only:
+    under OpenGL a stroke behind the fill is drawn over it and hides the letters)."""
+    if not _uses_opengl(m):
+        mob.set_stroke(m.config.background_color, width=4, background=True)
     return mob
 
 
@@ -112,10 +124,44 @@ def build_scene_class(view):
     return FieldLabScene
 
 
+def _uses_opengl(m) -> bool:
+    from manim.constants import RendererType
+
+    return m.config.renderer == RendererType.OPENGL
+
+
+def _thin_text_anti_alias(renderer) -> None:
+    """Draw mobjects marked ``fieldlab_text`` with a thinner anti-aliasing margin (OpenGL).
+
+    The margin is a renderer-wide uniform applied after each mobject's own, so this wraps the
+    renderer's ``render_mobject`` (this renderer instance only) and swaps it per mobject.
+    """
+    if getattr(renderer, "fieldlab_thin_text", False):
+        return
+    original = renderer.render_mobject
+
+    def render_mobject(mobject):
+        if not getattr(mobject, "fieldlab_text", False):
+            return original(mobject)
+        uniforms = renderer.perspective_uniforms
+        normal = uniforms.get("anti_alias_width")
+        if normal is not None:
+            uniforms["anti_alias_width"] = normal * OPENGL_TEXT_ANTI_ALIAS / 1.5
+        try:
+            return original(mobject)
+        finally:
+            if normal is not None:
+                uniforms["anti_alias_width"] = normal
+
+    renderer.render_mobject = render_mobject
+    renderer.fieldlab_thin_text = True
+
+
 class _Builder:
     def __init__(self, m, computed, scene, three_d):
         self.m, self.c, self.scene, self.three_d = m, computed, scene, three_d
         self.map = _Mapper(computed)
+        self.opengl = _uses_opengl(m)
 
     # -- helpers ----------------------------------------------------------------------------------
     def _label(self, tex, at, size=LABEL_SIZE, color=style.TEXT_COLOR, opacity=1.0):
@@ -127,13 +173,40 @@ class _Builder:
         mob.set_opacity(opacity)
         return _outlined(self.m, mob)
 
+    def _vmobject(self, **kwargs):
+        """A plain VMobject of the active renderer (Manim's VMobject is Cairo-only)."""
+        if self.opengl:
+            from manim.mobject.opengl.opengl_vectorized_mobject import OpenGLVMobject
+
+            return OpenGLVMobject(**kwargs)
+        return self.m.VMobject(**kwargs)
+
     def _fix_orientation(self, *mobs):
-        if self.three_d and mobs:
+        """Labels that keep facing the camera (3D). Under Cairo the camera keeps a list of them
+        (they are added to the scene again later); under OpenGL each mobject carries the flag."""
+        if not (self.three_d and mobs):
+            return
+        if self.opengl:
+            for mob in mobs:
+                mob.fix_orientation()
+                mob.depth_test = False      # drawn over the scene, as Cairo does
+        else:
             self.scene.add_fixed_orientation_mobjects(*mobs)
             self.scene.remove(*mobs)
 
+    def _fix_in_frame(self, *mobs):
+        """The title and legend: fixed on the screen while the camera turns, moves or zooms."""
+        if not mobs:
+            return
+        if self.opengl:
+            for mob in mobs:
+                mob.fix_in_frame()
+        elif self.three_d:
+            self.scene.add_fixed_in_frame_mobjects(*mobs)
+            self.scene.remove(*mobs)
+
     def _polyline(self, points, color, width, opacity=1.0):
-        mob = self.m.VMobject(stroke_color=color, stroke_width=width, stroke_opacity=opacity)
+        mob = self._vmobject(stroke_color=color, stroke_width=width, stroke_opacity=opacity)
         mob.set_points_as_corners(self.map(points))
         return mob
 
@@ -240,7 +313,7 @@ class _Builder:
                 V = self.map(p.vertices)
                 ops = p.face_opacities()
                 for tri, value, op in zip(p.triangles, p.values, ops, strict=True):
-                    face = m.ThreeDVMobject() if self.three_d else m.VMobject()
+                    face = m.ThreeDVMobject() if self.three_d else self._vmobject()
                     face.set_points_as_corners([V[tri[0]], V[tri[1]], V[tri[2]], V[tri[0]]])
                     face.set_fill(style.charge_color(value, p.scale), opacity=0.8 * op)
                     face.set_stroke(width=0)
@@ -390,11 +463,21 @@ class _Builder:
                     or b.get_top()[1] + pad < a.get_bottom()[1])
 
     # -- assembly ---------------------------------------------------------------------------------
-    def build(self, animate: bool):
+    def build(self, animate: bool, set_camera: bool = True):
+        """Add everything to the scene (``animate``: play the build-up, Cairo only).
+        ``set_camera=False`` keeps the camera where it is (a refresh of an open window)."""
         m, scene = self.m, self.scene
-        if self.three_d:
+        animate = animate and not self.opengl
+        if self.three_d and set_camera:
             phi, theta = self.c.camera
+            if self.opengl:
+                theta += OPENGL_THETA_OFFSET
             scene.set_camera_orientation(phi=phi * m.DEGREES, theta=theta * m.DEGREES)
+        if self.opengl:
+            _thin_text_anti_alias(scene.renderer)
+        if self.opengl and set_camera:
+            # the starting view, which the window's "r" key restores
+            scene.fieldlab_start_camera = scene.camera.model_matrix.copy()
 
         # build every part first, so a 2D plot can be fitted around the title and legend
         axes, axis_labels, ticks = self.axes()
@@ -416,6 +499,13 @@ class _Builder:
         overlay = [o for o in (title, legend) if o is not None]
 
         name_labels = body_labels + [lab for _, labs in layers for lab in labs]
+        # the parts, for tests and for the window (which looks up the overlay and labels)
+        for mob in (*axis_labels, *ticks, *body_labels, *overlay,
+                    *(lab for _, labs in layers for lab in labs)):
+            mob.fieldlab_text = True
+        scene.fieldlab_parts = {"axes": axes, "axis_labels": axis_labels, "bodies": bodies,
+                                "body_labels": body_labels, "layers": layers,
+                                "title": title, "legend": legend}
         if not self.three_d:
             self._fit(m.VGroup(axes, *axis_labels, *ticks, bodies, *body_labels,
                                *(m.VGroup(g, *labs) for g, labs in layers)), title, legend)
@@ -426,6 +516,7 @@ class _Builder:
             ticks = [t for t in ticks if not any(
                 np.linalg.norm(t.get_center() - lab.get_center()) < TICK_CLEARANCE_3D
                 for lab in name_labels)]
+        scene.fieldlab_parts["ticks"] = ticks
 
         scene.add(axes)
         self._fix_orientation(*axis_labels, *ticks)
@@ -437,9 +528,7 @@ class _Builder:
         else:
             scene.add(bodies, *body_labels)
 
-        if self.three_d and overlay:
-            scene.add_fixed_in_frame_mobjects(*overlay)
-            scene.remove(*overlay)
+        self._fix_in_frame(*overlay)
 
         for group, labels in layers:
             self._fix_orientation(*labels)

@@ -285,6 +285,58 @@ import fieldlab
 fieldlab.settings.alphabet = "latin"
 ```
 
+## Prozor sa mišem
+
+Umesto slike ili videa, `view.window()` otvara prozor u kome sistem okrećeš i uveličavaš mišem.
+Program nastavlja tek kada zatvoriš prozor. Ništa se ne snima.
+
+```python
+from fieldlab import PointCharge, System
+from fieldlab.units import m, pC
+
+a = 0.2 * m
+s = System(medium="air")
+s.add(PointCharge(20 * pC, at=(-a, 0, 0), name="Q1"))
+s.add(PointCharge(20 * pC, at=(a, 0, 0), name="Q2"))
+q3 = s.add(PointCharge(-50 * pC, at=(0, 2 * a, 0), name="Q3"))
+
+view = s.view()
+view.field_lines()
+view.forces(on=q3)
+view.window()
+```
+
+| | 3D prikaz | Presek |
+|---|---|---|
+| vuci levim tasterom | okreće kameru oko sistema | pomera ravan |
+| vuci srednjim ili desnim tasterom | pomera sistem | pomera ravan |
+| točkić | uveličava i umanjuje | uveličava oko mesta gde je miš |
+| `r` | vraća početni pogled | vraća početni pogled |
+| `q` ili ✕ na prozoru | zatvara prozor | zatvara prozor |
+
+Ravan preseka se nikad ne naginje. Naslov i legenda ostaju na mestu.
+
+**Komande pored prozora.** Kada program pokreneš iz komandne linije
+(`python zadatak_004.py`) ili dugmetom ▷ u VS Code-u, u terminalu se, dok je prozor otvoren,
+otvori i Python prompt. U njemu su tvoje promenljive (`s`, `q3`, ...) i `view`:
+
+```
+In [1]: s.force_on(q3)
+In [2]: view.equipotentials()
+In [3]: refresh()      # ponovo nacrta prozor; kamera ostaje gde je bila
+In [4]: exit()         # zatvara prozor (i zatvaranje prozora završava prompt)
+```
+
+Prompt traži IPython: `pip install ipython` (u aktivnom okruženju; uz Jupyter je već
+instaliran). Bez njega se otvori samo prozor, uz poruku kako da ga instaliraš.
+
+Iz Jupyter-a se otvara samo prozor. Ćelija radi dok ne zatvoriš prozor, a prozor se ponekad
+otvori iza pregledača. Prompt možeš
+uključiti ili isključiti sam: `view.window(prompt=True)` ili `view.window(prompt=False)`.
+
+Prozor radi samo na računaru za kojim sediš (treba mu ekran i OpenGL 3.3). Ako se pojavi
+`DisplayError`, koristi `view.show()` ili `view.render("slika.png")` (vidi *Česte greške*).
+
 ---
 
 ## VS Code
@@ -340,3 +392,8 @@ paketa (Windows, korak 3).
 
 **`Permission denied` / `Repository not found` pri instalaciji sa GitHub-a.**
 Dok je repozitorijum privatan, potreban ti je pristup: javi se nastavniku ili asistentu.
+
+**`view.window()` javlja `DisplayError`.**
+Prozor ne može da se otvori: nema ekrana (rad preko SSH-a, na serveru, u WSL-u bez desktopa)
+ili grafička kartica nema OpenGL 3.3 (stari računari, virtuelne mašine). Prozor nije obavezan:
+`view.show()` pravi sliku, a `view.render("slika.png")` ili `view.render("video.mp4")` je snima.

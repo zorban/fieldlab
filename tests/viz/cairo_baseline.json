@@ -1,0 +1,13 @@
+{
+  "environment": {
+    "platform": "Linux x86_64",
+    "font": "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+    "manim": "0.22.1",
+    "pycairo": "1.29.2",
+    "manimpango": "0.7.1"
+  },
+  "sha256": {
+    "problem_4_3d": "ef766a906b0ead30a0653339a0ffc3855c338d76965263b0eb20ff0540354b99",
+    "dipole_section": "8656cb8705a12e2e1dd9f66716f8fdb417a8815f880074ee14a6d2be27010994"
+  }
+}

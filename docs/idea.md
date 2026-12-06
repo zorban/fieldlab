@@ -315,6 +315,7 @@ No open questions remain at the idea stage.
 | **0. Setup** | Repo, package skeleton, Python environment, a Manim CE 3D "hello world", installation guide |
 | **1. Physics core** | Point, segment, infinite line, ring, disc and strip sources; `System.E`, `V`, `force_on`; numeric and formula results; tests against closed forms |
 | **2. First visuals** | `System.view()`: charges, field vectors, field lines, equipotentials, forces, preview and render |
+| **2b. Interactive window** | `view.window()`: the view in a window turned and zoomed with the mouse, with an IPython prompt next to it in a terminal and `refresh()` |
 | **3. First gallery** | 5 examples from chapters 1–2, tested against the book's answers. **First version students can try** |
 | **4. Gauss and conductors** | Volume charges, metal spheres and shells, grounded plane with images; `gauss` and `images` animations |
 | **5. Capacitors and dielectrics** | Capacitor assemblies, dielectric layers, `D`/`P`/bound charge; `boundary` animation |

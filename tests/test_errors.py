@@ -37,3 +37,12 @@ def test_fieldlab_warning_is_a_user_warning_and_can_be_made_an_error():
         warnings.simplefilter("error", FieldLabWarning)
         with pytest.raises(FieldLabWarning):
             warnings.warn("projection", FieldLabWarning, stacklevel=1)
+
+
+def test_display_error():
+    from fieldlab import DisplayError, FieldLabError
+
+    assert issubclass(DisplayError, FieldLabError)
+    assert issubclass(DisplayError, RuntimeError)
+    with pytest.raises(RuntimeError, match="no display"):
+        raise DisplayError("no display")

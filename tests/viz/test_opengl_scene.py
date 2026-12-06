@@ -1,0 +1,116 @@
+"""The scene builder under Manim's OpenGL renderer, rendered off-screen (interactive-window design
+D1). The window itself is tested in test_window.py."""
+
+import numpy as np
+import pytest
+
+from fieldlab import PointCharge, System
+from fieldlab.units import cm, m, nC, pC
+
+pytestmark = [pytest.mark.viz, pytest.mark.opengl]
+A = 0.2 * m
+
+
+def problem_4(**options):
+    s = System()
+    s.add(PointCharge(20 * pC, at=(-A, 0, 0), name="Q1"))
+    s.add(PointCharge(20 * pC, at=(A, 0, 0), name="Q2"))
+    q3 = s.add(PointCharge(-50 * pC, at=(0, 2 * A, 0), name="Q3"))
+    return s.view(**options).field_lines().forces(on=q3, components=True).point((0, A, 0), "A")
+
+
+def dipole_section(**options):
+    s = System()
+    s.add(PointCharge(1 * nC, at=(-5 * cm, 0, 0), name="Q1"))
+    s.add(PointCharge(-1 * nC, at=(5 * cm, 0, 0), name="Q2"))
+    return (s.view(cross_section="z=0", **options).title("Дипол")
+            .field_lines().equipotentials(labels=True))
+
+
+def render_opengl(view, tmp_path, check=None):
+    """Build the view's scene under OpenGL without a window and return its RGB frame.
+
+    ``check(scene)`` runs while the OpenGL configuration is active: Manim switches its classes
+    with the configuration, so OpenGL mobjects cannot be inspected after it ends.
+    """
+    import manim
+
+    cls = view.scene_class()
+    cls.animate_layers = False
+    with manim.tempconfig({"renderer": "opengl", "format": "png", "quality": "medium_quality",
+                           "media_dir": str(tmp_path / "media"), "verbosity": "ERROR",
+                           "disable_caching": True, "progress_bar": "none"}):
+        scene = cls()
+        scene.render()
+        frame = scene.renderer.get_frame()[..., :3].copy()
+        try:
+            if check is not None:
+                check(scene)
+        finally:
+            # Manim never releases its context; several left at exit end the process with an
+            # X error
+            scene.renderer.context.release()
+    return frame
+
+
+def _bright(frame):
+    return int((frame.max(axis=2) > 140).sum())
+
+
+@pytest.mark.parametrize("make", [problem_4, dipole_section], ids=["3d", "section"])
+def test_builds_with_names_ticks_and_overlay(make, tmp_path):
+    three_d = make is problem_4
+    frame = render_opengl(make(), tmp_path, lambda scene: _check_parts(scene, three_d))
+    assert _bright(frame) > 0
+
+
+def _check_parts(scene, three_d):
+    parts = scene.fieldlab_parts
+    names = parts["body_labels"]
+    assert len(names) == 2 if not three_d else len(names) == 3
+    assert parts["ticks"] and parts["legend"] is not None
+    on_screen = set(map(id, scene.mobjects))
+    for label in [*names, *parts["ticks"], *parts["axis_labels"]]:
+        assert id(label) in on_screen
+        if three_d:
+            assert label.is_fixed_orientation and not label.depth_test
+    for overlay in (parts["title"], parts["legend"]):
+        if overlay is not None:
+            assert overlay.is_fixed_in_frame and id(overlay) in on_screen
+
+
+def test_names_are_drawn(tmp_path):
+    with_names = _bright(render_opengl(problem_4(), tmp_path))
+    without = _bright(render_opengl(problem_4(labels=False), tmp_path))
+    # labels=False hides the three charge names (about 80 bright pixels each at this size)
+    assert with_names - without > 150
+
+
+def test_camera_matches_the_view(tmp_path):
+    from fieldlab.viz.scene import OPENGL_THETA_OFFSET
+
+    def check(scene):
+        theta, phi, _ = np.degrees(scene.camera.euler_angles)
+        assert phi == pytest.approx(60) and theta == pytest.approx(-30 + OPENGL_THETA_OFFSET)
+        assert np.allclose(scene.fieldlab_start_camera, scene.camera.model_matrix)
+
+    render_opengl(problem_4().camera(phi=60, theta=-30), tmp_path, check)
+
+
+def test_text_is_drawn_thin_and_without_an_outline(tmp_path):
+    """Letter weight (design D1): glyphs have no stroke under OpenGL (a stroke behind the fill is
+    drawn over it there), and text is drawn with the thinner anti-aliasing margin."""
+    from fieldlab.viz.scene import OPENGL_TEXT_ANTI_ALIAS
+
+    def check(scene):
+        parts = scene.fieldlab_parts
+        swatches = {id(row[0]) for row in parts["legend"]}
+        texts = [*parts["body_labels"], *parts["ticks"], parts["title"], parts["legend"]]
+        for mob in texts:
+            assert mob.fieldlab_text
+            glyphs = [g for g in mob.get_family() if g.has_points() and id(g) not in swatches]
+            for glyph in glyphs:
+                assert np.all(np.asarray(glyph.get_stroke_width()) == 0)
+        assert scene.renderer.fieldlab_thin_text and OPENGL_TEXT_ANTI_ALIAS < 1.5
+
+    render_opengl(dipole_section(), tmp_path, check)

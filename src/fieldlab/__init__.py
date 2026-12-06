@@ -23,6 +23,7 @@ from importlib.metadata import PackageNotFoundError
 from importlib.metadata import version as _version
 
 from fieldlab.errors import (
+    DisplayError,
     FieldLabError,
     FieldLabWarning,
     InvalidInputError,
@@ -54,6 +55,7 @@ __all__ = [
     "Arc",
     "Ball",
     "Disc",
+    "DisplayError",
     "FieldLabError",
     "FieldLabWarning",
     "InfiniteLine",

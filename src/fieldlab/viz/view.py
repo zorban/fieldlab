@@ -427,6 +427,25 @@ class View:
             open_file(path)
         return path
 
+    def window(self, prompt: bool | None = None) -> None:
+        """Open the view in a window that you can turn, move and zoom with the mouse, and
+        return when it is closed.
+
+        3D: left-drag turns the camera, middle- or right-drag moves the scene, scroll zooms.
+        Cross-section: drag moves the plane, scroll zooms about the mouse. ``r`` goes back to
+        the starting view and ``q`` closes the window. Run from a terminal (VS Code's Run
+        button included), a Python prompt opens next to the window (it needs IPython) with your
+        variables and ``view``; ``refresh()`` there redraws the window and ``exit()`` closes it.
+        In Jupyter only the window opens. ``prompt=True`` or ``False`` overrides that choice.
+        Raises :class:`~fieldlab.errors.DisplayError` when no window can be opened.
+        """
+        from fieldlab.viz.window import run
+
+        caller = sys._getframe(1)
+        namespace = {**caller.f_globals, **caller.f_locals}
+        del caller
+        run(self, prompt, namespace)
+
     def render(self, path, quality: str = "medium") -> Path:
         """Write the view to ``path`` (``.mp4`` or ``.gif``: an animation in which the bodies
         and then each layer appear, followed in 3D by a camera orbit; ``.png``: a still image of

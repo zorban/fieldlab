@@ -61,6 +61,57 @@ import fieldlab
 fieldlab.settings.alphabet = "latin"
 ```
 
+## Interactive window
+
+`view.window()` opens the view in a window that you can turn and zoom with the mouse, like
+Manim's interactive mode. It returns when the window is closed, and it writes no file.
+
+```python
+from fieldlab import PointCharge, System
+from fieldlab.units import m, pC
+
+a = 0.2 * m
+s = System(medium="air")
+s.add(PointCharge(20 * pC, at=(-a, 0, 0), name="Q1"))
+s.add(PointCharge(20 * pC, at=(a, 0, 0), name="Q2"))
+q3 = s.add(PointCharge(-50 * pC, at=(0, 2 * a, 0), name="Q3"))
+
+view = s.view()
+view.field_lines()
+view.forces(on=q3)
+view.window()
+```
+
+| | 3D view | Cross-section |
+|---|---|---|
+| left drag | turn the camera around the scene | move the plane |
+| middle or right drag | move the scene | move the plane |
+| scroll | zoom | zoom about the mouse |
+| `r` | back to the starting view | back to the starting view |
+| `q` or the close button | close the window | close the window |
+
+The plane of a cross-section is never tilted. The title and legend stay where they are.
+
+**The prompt.** Run from a terminal (`python zadatak_004.py`), the terminal also gets an
+IPython prompt while the window is open. Your variables are there (`s`, `q3`, ...) together
+with `view`. For example:
+
+```
+In [1]: s.force_on(q3)
+In [2]: view.equipotentials()
+In [3]: refresh()      # redraw the window from the current system and view; the camera stays
+In [4]: exit()         # close the window (closing the window also ends the prompt)
+```
+
+VS Code's Run button runs the program in its terminal, so the prompt opens there too. In Jupyter
+only the window opens, and the cell runs until the window is closed. `view.window(prompt=True)`
+or `prompt=False` overrides this. The prompt needs IPython (`pip install ipython`; Jupyter
+already includes it). Without it the window opens alone.
+
+The window needs a desktop on the same computer and OpenGL 3.3. Over SSH, on a server or in WSL
+without a desktop, `window()` raises `DisplayError`; use `view.show()` or `view.render(...)`
+there.
+
 ## Install
 
 Students: follow the step-by-step guide in Serbian, [docs/instalacija.md](docs/instalacija.md)

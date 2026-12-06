@@ -1,10 +1,12 @@
 """Public API: exports, docstring examples, and the idea.md sketch (task 8.6)."""
 
 import contextlib
+import importlib.util
 import inspect
 import io
 import pydoc
 import re
+import sys
 import textwrap
 from pathlib import Path
 
@@ -46,6 +48,12 @@ def test_exports():
 @pytest.mark.parametrize("name", [*PUBLIC_CLASSES, "Param", "Var"])
 def test_docstring_example_runs(name, monkeypatch):
     monkeypatch.setattr(settings, "formula_time_limit", 60.0)
+    if name == "DisplayError":
+        # the example opens a window: run it where none can be opened, so it takes the error path
+        if sys.platform != "linux" or importlib.util.find_spec("manim") is None:
+            pytest.skip("needs Linux (no display is simulated) and manim")
+        monkeypatch.delenv("DISPLAY", raising=False)
+        monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
     _run(_example(getattr(fieldlab, name)))
 
 
