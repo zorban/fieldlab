@@ -46,6 +46,17 @@ class VectorsSpec:
     width: float = 1.0
     opacity: float = 1.0
 
+    def call(self, view) -> str:
+        """The call that adds this layer, with the arguments that differ from the defaults
+        (remove-layers design D3)."""
+        args = []
+        if self.at is not None:
+            n = len(self.at)
+            args.append(f"at=[{n} point{'s' if n != 1 else ''}]")
+        if self.density is not None:
+            args.append(f"density={self.density}")
+        return _call("field_vectors", args, self.width, self.opacity, 1.0)
+
 
 @dataclass(frozen=True)
 class LinesSpec:
@@ -53,6 +64,12 @@ class LinesSpec:
     plane: Plane | None
     width: float = 1.0
     opacity: float = 1.0
+
+    def call(self, view) -> str:
+        args = [f"count={self.count}"] if self.count is not None else []
+        if self.plane is not None:
+            args.append(f'plane="{self.plane}"')
+        return _call("field_lines", args, self.width, self.opacity, style.FIELD_OPACITY)
 
 
 @dataclass(frozen=True)
@@ -63,6 +80,19 @@ class EquipotentialsSpec:
     width: float = 1.0
     opacity: float = 1.0
 
+    def call(self, view) -> str:
+        args = []
+        if isinstance(self.levels, int):
+            if self.levels != contours.DEFAULT_LEVELS:
+                args.append(f"levels={self.levels}")
+        else:
+            args.append("levels=[" + ", ".join(f"{v:g}" for v in self.levels) + "]")
+        if view.plane is None and self.plane != parse_plane("z=0", "plane"):
+            args.append(f'plane="{self.plane}"')
+        if self.labels:
+            args.append("labels=True")
+        return _call("equipotentials", args, self.width, self.opacity, style.FIELD_OPACITY)
+
 
 @dataclass(frozen=True)
 class ForcesSpec:
@@ -71,12 +101,40 @@ class ForcesSpec:
     width: float = 1.0
     opacity: float = 1.0
 
+    def call(self, view) -> str:
+        args = []
+        if self.on is not None:
+            names = [view.system.name_of(src) for src in self.on]
+            args.append("on=" + (names[0] if len(names) == 1 else "[" + ", ".join(names) + "]"))
+        if self.components:
+            args.append("components=True")
+        return _call("forces", args, self.width, self.opacity, 1.0)
+
 
 @dataclass(frozen=True)
 class PointSpec:
     at: np.ndarray
     name: str
     opacity: float = 1.0
+
+    def call(self, view) -> str:
+        at = "(" + ", ".join(f"{c:g}" for c in self.at) + ")"
+        return _call("point", [at, f'"{self.name}"'], 1.0, self.opacity, 1.0)
+
+
+def _call(method: str, args: list[str], width: float, opacity: float, default_opacity: float):
+    """``method(args, width=..., opacity=...)``, leaving out a default width and opacity."""
+    if width != 1.0:
+        words = [w for w, f in style.LINE_WIDTHS.items() if f == width]
+        args = [*args, f'width="{words[0]}"' if words else f"width={width:g}"]
+    if opacity != default_opacity:
+        args = [*args, f"opacity={opacity:g}"]
+    return f"{method}({', '.join(args)})"
+
+
+#: The layer methods and the specs they add (``View.remove``).
+LAYER_KINDS = {"field_vectors": VectorsSpec, "field_lines": LinesSpec,
+               "equipotentials": EquipotentialsSpec, "forces": ForcesSpec, "point": PointSpec}
 
 
 @dataclass
@@ -180,6 +238,16 @@ class View:
         self._title: str | None = None
         self._camera = DEFAULT_CAMERA
         self.layers: list = []
+
+    def __repr__(self) -> str:
+        """The system it draws and its layers, as the calls that added them (design D3)."""
+        n = len(self.system.sources)
+        where = ("in 3D" if self.plane is None else f"in the cross-section {self.plane}")
+        head = f"View of {n} source{'s' if n != 1 else ''} {where}"
+        if not self.layers:
+            return (f"{head}: no layers (add them with field_vectors(), field_lines(), "
+                    "equipotentials(), forces() or point())")
+        return head + ", layers:\n" + "\n".join(f"  {spec.call(self)}" for spec in self.layers)
 
     # -- options ----------------------------------------------------------------------------------
     def _check_not_empty(self):
@@ -439,6 +507,41 @@ class View:
         self.layers.append(EquipotentialsSpec(lv, where, bool(labels), *look))
         return self
 
+    # -- removing layers (remove-layers design D1, D2) ---------------------------------------------
+    def remove(self, kind: str) -> View:
+        """Remove every layer that the method ``kind`` added: ``"field_vectors"``,
+        ``"field_lines"``, ``"equipotentials"``, ``"forces"`` or ``"point"``. The other layers
+        stay, in their order. For example, to draw the field lines thinner::
+
+            view.remove("field_lines").field_lines(width="thin")
+
+        All layers of the kind go: after ``forces(on=q1)`` and ``forces(on=q2)``,
+        ``remove("forces")`` takes both, and ``forces(on=q1)`` adds one back. In the window's
+        prompt, ``refresh()`` then redraws the window."""
+        spec_class = LAYER_KINDS.get(kind) if isinstance(kind, str) else None
+        if spec_class is None:
+            raise InvalidInputError(
+                f"remove() takes the name of a layer method: {_kind_names()}; got {kind!r}"
+            )
+        if not any(isinstance(spec, spec_class) for spec in self.layers):
+            raise InvalidInputError(f"the view has no {kind} layer; {self._layer_kinds_text()}")
+        self.layers = [spec for spec in self.layers if not isinstance(spec, spec_class)]
+        return self
+
+    def clear(self) -> View:
+        """Remove every layer. The title, camera, text size, alphabet and legend setting stay, and
+        the bodies and axes are still drawn."""
+        self.layers = []
+        return self
+
+    def _layer_kinds_text(self) -> str:
+        """What the view has, for error messages: ``its layers are field_lines, forces``."""
+        if not self.layers:
+            return "it has no layers"
+        kinds = [next(k for k, cls in LAYER_KINDS.items() if isinstance(spec, cls))
+                 for spec in self.layers]
+        return "its layers are " + ", ".join(dict.fromkeys(kinds))
+
     def _axes(self, region: Region, unit) -> list[Axis]:
         name, factor = unit
         indices = (0, 1, 2) if self.plane is None else self.plane.in_plane
@@ -554,6 +657,11 @@ class _Context:
     region: Region
     bodies: list
     q_max: float | None
+
+
+def _kind_names() -> str:
+    names = [f'"{k}"' for k in LAYER_KINDS]
+    return ", ".join(names[:-1]) + " or " + names[-1]
 
 
 def _layer_style(width, opacity) -> tuple[float, float]:

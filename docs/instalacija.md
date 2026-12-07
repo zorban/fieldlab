@@ -319,6 +319,15 @@ oznake sila) imaju istu providnost, a u legendi se vidi debljina i providnost sl
 `forces` primaju oba. Ponovni poziv istog metoda dodaje još jedan sloj, ne menja prvi: posle
 `view.field_lines()` poziv `view.field_lines(width="thick")` nacrta linije još jednom.
 
+**Uklanjanje slojeva.** `view.remove("field_lines")` uklanja sve slojeve koje je dodao
+`field_lines`; isto važi za `"field_vectors"`, `"equipotentials"`, `"forces"` i `"point"`.
+`view.clear()` uklanja sve slojeve, a naelektrisanja, ose i naslov ostaju. Sloj se menja tako što
+se ukloni i doda ponovo: `view.remove("field_lines").field_lines(width="thin")`. Uklanjaju se svi
+slojevi te vrste: posle `view.forces(on=q1)` i `view.forces(on=q2)`, `view.remove("forces")`
+uklanja oba, a `view.forces(on=q1)` vraća jedan. `print(view)` ispisuje slojeve redom kojim su
+dodati, kao pozive koji su ih napravili (na primer `forces(on=Q3)`). Taj spisak opisuje slojeve, a
+nije uvek kod za kopiranje: izvori su navedeni po imenu, a tačke zadate sa `at=` kao broj tačaka.
+
 ## Prozor sa mišem
 
 Umesto slike ili videa, `view.window()` otvara prozor u kome sistem okrećeš i uveličavaš mišem.
@@ -358,7 +367,15 @@ otvori i Python prompt. U njemu su tvoje promenljive (`s`, `q3`, ...) i `view`:
 In [1]: s.force_on(q3)
 In [2]: view.equipotentials()
 In [3]: refresh()      # ponovo nacrta prozor; kamera ostaje gde je bila
-In [4]: exit()         # zatvara prozor (i zatvaranje prozora završava prompt)
+In [4]: view           # spisak slojeva
+Out[4]:
+View of 3 sources in 3D, layers:
+  field_lines()
+  forces(on=Q3)
+  equipotentials()
+In [5]: view.remove("field_lines")
+In [6]: refresh()      # prozor bez linija polja
+In [7]: exit()         # zatvara prozor (i zatvaranje prozora završava prompt)
 ```
 
 Prompt traži IPython: `pip install ipython` (u aktivnom okruženju; uz Jupyter je već

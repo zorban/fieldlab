@@ -104,7 +104,6 @@ def test_refresh_adds_a_layer_and_keeps_the_camera(fake_window):
     assert np.allclose(seen["after_body"], seen["body"])     # the scene stays where it was moved
 
 
-
 def test_larger_text_after_refresh_keeps_the_camera(fake_window):
     """view.text_size = "large" and refresh() in the prompt (sizes-and-opacity, system-view spec
     "Changing the size in the window")."""
@@ -129,6 +128,60 @@ def test_larger_text_after_refresh_keeps_the_camera(fake_window):
     assert not seen["thread"].is_alive()
     assert np.allclose(np.array(seen["after_names"]) / np.array(seen["names"]), 1.25, rtol=1e-3)
     assert _same(seen["after_camera"], seen["camera"])
+
+
+def _change_then_refresh(view, change):
+    """Turn the camera, change the view in the prompt's way, refresh(); what the scene shows."""
+    seen = {}
+
+    def act(scene):
+        scene.on_mouse_drag(np.zeros(3), np.array([0.3, 0.1, 0]), 1, 0)
+        seen["camera"] = _state(scene)
+        change(view)
+        seen["thread"] = threading.Thread(target=scene.fieldlab_session.refresh)
+        seen["thread"].start()
+
+    def check(scene):
+        seen["thread"].join(timeout=10)
+        parts = scene.fieldlab_parts
+        seen["kinds"] = [layer.kind for layer in scene.fieldlab_view.layers]
+        seen["groups"] = len(parts["layers"])
+        # OpenGL mobjects cannot be read after the window ends: count the rows now
+        seen["legend"] = None if parts["legend"] is None else len(parts["legend"])
+        seen["bodies"] = len(parts["bodies"])
+        seen["after_camera"] = _state(scene)
+
+    return seen, {2: act, 15: check}
+
+
+def test_remove_then_refresh_keeps_the_camera(fake_window):
+    """remove-layers, system-view scenario "Removing a layer from the prompt"."""
+    _, _, view = problem_4()
+    seen, actions = _change_then_refresh(view, lambda v: v.remove("field_lines"))
+    fake_window(frames=20, actions=actions)
+    view.window(prompt=False)
+    assert not seen["thread"].is_alive()
+    assert seen["kinds"] == ["forces"] and seen["groups"] == 1
+    assert seen["legend"] == 1
+    assert _same(seen["after_camera"], seen["camera"])
+
+
+def test_clear_then_refresh_leaves_the_bodies(fake_window):
+    _, _, view = problem_4()
+    seen, actions = _change_then_refresh(view, lambda v: v.clear())
+    fake_window(frames=20, actions=actions)
+    view.window(prompt=False)
+    assert not seen["thread"].is_alive()
+    assert seen["kinds"] == [] and seen["groups"] == 0 and seen["legend"] is None
+    assert seen["bodies"] == 3
+    assert _same(seen["after_camera"], seen["camera"])
+
+
+def test_banner_says_how_to_remove_layers():
+    text = win._banner()
+    assert 'view.remove("field_lines")' in text and "view.clear()" in text
+    assert "refresh()" in text and "exit()" in text
+
 
 def test_r_restores_the_starting_3d_view(fake_window):
     _, _, view = problem_4()

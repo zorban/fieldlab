@@ -224,3 +224,147 @@ def test_layer_docstrings_mention_the_look(method):
     assert "opacity" in doc
     if method != "point":
         assert "width" in doc
+
+
+# -- removing layers (remove-layers, task 1.1) ----------------------------------------------------
+FIVE_NAMES = (r'"field_vectors", "field_lines", "equipotentials", "forces" or "point"')
+
+
+def _kinds(view):
+    return [type(spec).__name__ for spec in view.layers]
+
+
+def test_remove_takes_every_layer_of_the_kind():
+    view = (_dipole().view().field_lines().forces().field_lines(width="thick")
+            .point((0, 0.05, 0), "A"))
+    assert view.remove("field_lines") is view
+    assert _kinds(view) == ["ForcesSpec", "PointSpec"]
+    assert [e.kind for e in view.compute().legend] == ["force", "force", "point"]
+
+
+def test_remove_then_add_again_chains():
+    s = _dipole()
+    q1 = s.sources[0]
+    view = s.view().field_lines().forces(on=q1)
+    view.remove("field_lines").field_lines(width="thin")
+    assert _kinds(view) == ["ForcesSpec", "LinesSpec"]
+    assert view.layers[1].width == 0.6
+
+
+@pytest.mark.parametrize("kind", ["field_vectors", "field_lines", "equipotentials", "forces",
+                                  "point"])
+def test_remove_each_kind(kind):
+    view = (_dipole().view().field_vectors().field_lines().equipotentials().forces()
+            .point((0, 0.05, 0), "A"))
+    view.remove(kind)
+    from fieldlab.viz.view import LAYER_KINDS
+
+    assert len(view.layers) == 4
+    assert not any(isinstance(spec, LAYER_KINDS[kind]) for spec in view.layers)
+
+
+def test_clear_keeps_the_view_settings():
+    view = (_dipole().view(text_size="large", alphabet="latin", legend=False).title("Dipol")
+            .camera(60, -30).field_lines().equipotentials())
+    assert view.clear() is view
+    assert view.layers == []
+    assert view.clear().layers == []            # clearing twice is fine
+    c = view.compute()
+    assert c.layers == [] and c.legend == [] and c.layer_styles == []
+    assert (c.text_scale, c.alphabet, c.camera, view.legend) == (1.25, "latin", (60, -30), False)
+    assert c.title is not None and len(c.bodies) == 2
+
+
+@pytest.mark.parametrize("kind", ["lines", "Field_lines", "", 3, None, ["forces"]])
+def test_remove_an_unknown_name(kind):
+    from fieldlab import InvalidInputError
+
+    view = _dipole().view().field_lines().forces()
+    with pytest.raises(InvalidInputError, match=FIVE_NAMES):
+        view.remove(kind)
+    assert _kinds(view) == ["LinesSpec", "ForcesSpec"]
+
+
+def test_remove_a_layer_the_view_does_not_have():
+    from fieldlab import InvalidInputError
+
+    view = _dipole().view().field_lines().forces().field_lines()
+    with pytest.raises(InvalidInputError,
+                       match=r"no equipotentials layer; its layers are field_lines, forces$"):
+        view.remove("equipotentials")
+    assert _kinds(view) == ["LinesSpec", "ForcesSpec", "LinesSpec"]
+    with pytest.raises(InvalidInputError, match=r"no forces layer; it has no layers"):
+        view.clear().remove("forces")
+
+
+# -- a view lists its layers (remove-layers, task 2.1) --------------------------------------------
+def _problem_4():
+    from fieldlab.units import m
+
+    a = 0.2 * m
+    s = System()
+    q1 = s.add(PointCharge(20 * pC, at=(-a, 0, 0), name="Q1"))
+    q2 = s.add(PointCharge(20 * pC, at=(a, 0, 0), name="Q2"))
+    q3 = s.add(PointCharge(-50 * pC, at=(0, 2 * a, 0), name="Q3"))
+    return s, (q1, q2, q3)
+
+
+def _layer_lines(view):
+    return repr(view).splitlines()[1:]
+
+
+def test_listing_a_view_in_the_prompt():
+    s, (_, _, q3) = _problem_4()
+    view = s.view().field_lines(width="thin", opacity=0.5).forces(on=q3)
+    assert repr(view).splitlines() == ["View of 3 sources in 3D, layers:",
+                                      '  field_lines(width="thin", opacity=0.5)',
+                                      "  forces(on=Q3)"]
+
+
+def test_every_kind_with_defaults():
+    s, _ = _problem_4()
+    view = (s.view().field_vectors().field_lines().equipotentials().forces()
+            .point((0, 0.2, 0), "A"))
+    assert _layer_lines(view) == ["  field_vectors()", "  field_lines()", "  equipotentials()",
+                                  "  forces()", '  point((0, 0.2, 0), "A")']
+
+
+def test_every_argument_set():
+    s, (q1, q2, _) = _problem_4()
+    view = (s.view()
+            .field_vectors(at=[(0, 0.1, 0), (0, 0.05, 0)], density=4, width=2.5)
+            .field_vectors(at=[(0, 0.1, 0)])
+            .field_lines(count=6, plane="x=0", opacity=1)
+            .equipotentials(levels=8, labels=True, width="thick")
+            .equipotentials(levels=[-1, 0, 2.5], plane="y=0.1")
+            .forces(on=[q1, q2], components=True, opacity=1)
+            .forces(on=q1, width="thin", opacity=0.3)
+            .point((0, 0.2, 0), "A", opacity=0.5))
+    assert _layer_lines(view) == [
+        "  field_vectors(at=[2 points], density=4, width=2.5)",
+        "  field_vectors(at=[1 point])",
+        '  field_lines(count=6, plane="x=0", opacity=1)',
+        '  equipotentials(levels=8, labels=True, width="thick")',
+        '  equipotentials(levels=[-1, 0, 2.5], plane="y=0.1")',
+        "  forces(on=[Q1, Q2], components=True)",
+        '  forces(on=Q1, width="thin", opacity=0.3)',
+        '  point((0, 0.2, 0), "A", opacity=0.5)',
+    ]
+
+
+def test_a_cross_section_names_its_plane():
+    s, _ = _problem_4()
+    view = s.view(cross_section="z=0").equipotentials(labels=True).field_lines()
+    assert repr(view).splitlines() == ["View of 3 sources in the cross-section z=0, layers:",
+                                      "  equipotentials(labels=True)", "  field_lines()"]
+
+
+def test_an_empty_view_names_the_five_methods():
+    s = System()
+    s.add(PointCharge(1 * nC))
+    text = repr(s.view().field_lines().clear())
+    assert text.startswith("View of 1 source in 3D: no layers")
+    for method in ("field_vectors()", "field_lines()", "equipotentials()", "forces()",
+                   "point()"):
+        assert method in text
+    assert str(s.view()) == text

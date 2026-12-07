@@ -252,3 +252,34 @@ def test_legend_is_in_the_bottom_right_corner(tmp_path, options):
             assert not any(_boxes_overlap(legend, mob) for mob in plot)
 
     build(three_charges(**options), tmp_path, check)
+
+
+# -- removed layers (remove-layers design D2, task 1.2) -------------------------------------------
+def test_a_cleared_view_draws_bodies_axes_and_title(tmp_path):
+    from tests.viz.test_cairo_unchanged import problem_4_3d
+
+    view = problem_4_3d().title("Задатак 4").equipotentials().clear()
+
+    def check(scene):
+        parts = scene.fieldlab_parts
+        assert parts["layers"] == [] and parts["legend"] is None
+        assert parts["title"] is not None and len(parts["bodies"]) == 3
+        assert len(parts["body_labels"]) == 3 and len(parts["axes"]) > 0
+        assert parts["ticks"]
+        assert all(mob in scene.mobjects for mob in (parts["title"], parts["axes"]))
+
+    build(view, tmp_path, check)
+
+
+def test_removed_field_lines_leave_the_legend(tmp_path):
+    from tests.viz.test_cairo_unchanged import dipole_section
+
+    view = dipole_section().remove("field_lines")
+
+    def check(scene):
+        kinds = [layer.kind for layer in scene.fieldlab_view.layers]
+        assert kinds == ["equipotentials", "vectors"]
+        assert [e.kind for e in scene.fieldlab_view.legend] == ["equipotentials", "vectors"]
+        assert len(scene.fieldlab_parts["legend"]) == 2
+
+    build(view, tmp_path, check)

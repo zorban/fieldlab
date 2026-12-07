@@ -293,8 +293,9 @@ def _new_shell():
 
 
 def _banner() -> str:
-    return ("FieldLab: the window is open. Your variables and `view` are here; after changing "
-            "them, refresh() redraws the window. exit() closes it.")
+    return ("FieldLab: the window is open. Your variables and `view` are here. Change them, or "
+            'add and remove layers (view.field_lines(), view.remove("field_lines"), '
+            "view.clear()), then refresh() redraws the window. exit() closes it.")
 
 
 # -- entry point -----------------------------------------------------------------------------------

@@ -96,6 +96,15 @@ its legend swatch shows its width and opacity. `view.point(...)` takes `opacity=
 adds a second layer rather than changing the first, so `view.field_lines(width="thick")` after
 `view.field_lines()` draws the lines twice.
 
+**Removing layers.** `view.remove("field_lines")` removes every layer that `field_lines` added,
+and works the same for `"field_vectors"`, `"equipotentials"`, `"forces"` and `"point"`.
+`view.clear()` removes all layers; the charges, axes and title stay. To replace a layer, remove it
+and add it again: `view.remove("field_lines").field_lines(width="thin")`. All layers of the kind
+go, so after `view.forces(on=q1)` and `view.forces(on=q2)`, `view.remove("forces")` takes both and
+`view.forces(on=q1)` brings one back. `print(view)` lists the layers in the order they were added,
+as the calls that made them (for example `forces(on=Q3)`). The list describes the layers; it is not
+always code to paste, because sources appear by name and points given with `at=` as a count.
+
 ## Interactive window
 
 `view.window()` opens the view in a window that you can turn and zoom with the mouse, like
@@ -135,7 +144,15 @@ with `view`. For example:
 In [1]: s.force_on(q3)
 In [2]: view.equipotentials()
 In [3]: refresh()      # redraw the window from the current system and view; the camera stays
-In [4]: exit()         # close the window (closing the window also ends the prompt)
+In [4]: view           # list the view's layers
+Out[4]:
+View of 3 sources in 3D, layers:
+  field_lines()
+  forces(on=Q3)
+  equipotentials()
+In [5]: view.remove("field_lines")
+In [6]: refresh()      # the window without the field lines
+In [7]: exit()         # close the window (closing the window also ends the prompt)
 ```
 
 VS Code's Run button runs the program in its terminal, so the prompt opens there too. In Jupyter
