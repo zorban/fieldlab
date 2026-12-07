@@ -43,12 +43,16 @@ DEFAULT_CAMERA = (70.0, -60.0)   # (phi, theta) in degrees: oblique, all three a
 class VectorsSpec:
     at: np.ndarray | None
     density: int | None
+    width: float = 1.0
+    opacity: float = 1.0
 
 
 @dataclass(frozen=True)
 class LinesSpec:
     count: int | None
     plane: Plane | None
+    width: float = 1.0
+    opacity: float = 1.0
 
 
 @dataclass(frozen=True)
@@ -56,18 +60,23 @@ class EquipotentialsSpec:
     levels: int | tuple[float, ...]
     plane: Plane | None
     labels: bool
+    width: float = 1.0
+    opacity: float = 1.0
 
 
 @dataclass(frozen=True)
 class ForcesSpec:
     on: tuple | None
     components: bool
+    width: float = 1.0
+    opacity: float = 1.0
 
 
 @dataclass(frozen=True)
 class PointSpec:
     at: np.ndarray
     name: str
+    opacity: float = 1.0
 
 
 @dataclass
@@ -77,6 +86,14 @@ class PointLayer:
     name_tex: str
     faded: bool = False
     kind: str = "point"
+
+
+@dataclass(frozen=True)
+class LayerStyle:
+    """A layer's look (design D5): its line-width factor (1 = the default look) and opacity."""
+
+    width: float = 1.0
+    opacity: float = 1.0
 
 
 # -- computed view --------------------------------------------------------------------------------
@@ -96,6 +113,7 @@ class Axis:
 class LegendEntry:
     parts: list[tuple[str, str]]
     kind: str            # "vectors", "lines", "equipotentials", "force", "point"
+    style: LayerStyle = LayerStyle()
 
 
 @dataclass
@@ -113,6 +131,9 @@ class ComputedView:
     labels: bool
     camera: tuple[float, float]
     alphabet: str
+    text_scale: float = 1.0
+    #: one per layer, in the order of ``layers``
+    layer_styles: list[LayerStyle] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
 
@@ -138,10 +159,15 @@ class View:
     On-screen words are in Serbian Cyrillic; ``System.view(alphabet="latin")`` or
     ``fieldlab.settings.alphabet = "latin"`` switches to Serbian Latin. Names and formulas stay in
     Latin letters.
+
+    Text is drawn at the medium size; ``System.view(text_size="large")`` (or ``"small"``, or a
+    number from 0.5 to 3) scales all of it, and ``fieldlab.settings.text_size`` sets the default.
+    ``view.text_size = "large"`` changes it later, for example before ``refresh()`` in the window.
     """
 
     def __init__(self, system, *, cross_section=None, region=None, legend: bool = True,
-                 labels: bool = True, alphabet: str | None = None):
+                 labels: bool = True, alphabet: str | None = None,
+                 text_size: str | float | None = None):
         require_manim()
         self.system = system
         self._check_not_empty()
@@ -150,6 +176,7 @@ class View:
         self.legend = bool(legend)
         self.labels = bool(labels)
         self.alphabet = style.resolve_alphabet(alphabet)
+        self._text_scale = style.resolve_text_size(text_size)
         self._title: str | None = None
         self._camera = DEFAULT_CAMERA
         self.layers: list = []
@@ -161,6 +188,15 @@ class View:
                 "the system has no sources to draw; add sources with System.add(...) first, "
                 "then call System.view()"
             )
+
+    @property
+    def text_size(self) -> float:
+        """The factor all text is drawn at: 1 is medium, 0.8 small, 1.25 large."""
+        return self._text_scale
+
+    @text_size.setter
+    def text_size(self, value: str | float) -> None:
+        self._text_scale = style.text_scale(value)
 
     def title(self, text: str) -> View:
         """Set the title shown at the top, exactly as written (Cyrillic or Latin); parts between
@@ -220,18 +256,20 @@ class View:
                 shape = shapes.cut_shape(shape, self.plane, region)
             bodies.append(shape)
 
-        layers, legend = [], []
+        layers, legend, styles = [], [], []
         ctx = _Context(sampler, region, bodies, q_max)
         for spec in self.layers:
             layer, entries = self._compute_layer(spec, ctx)
+            look = LayerStyle(getattr(spec, "width", 1.0), spec.opacity)
             layers.append(layer)
-            legend += entries
+            styles.append(look)
+            legend += [LegendEntry(e.parts, e.kind, look) for e in entries]
         unit = choose_unit(region.size)
         return ComputedView(
             region=region, plane=self.plane, unit=unit, axes=self._axes(region, unit),
             bodies=bodies, layers=layers, title=self._title_parts(unit),
             legend=legend if self.legend else [], labels=self.labels, camera=self._camera,
-            alphabet=self.alphabet,
+            alphabet=self.alphabet, text_scale=self._text_scale, layer_styles=styles,
         )
 
     def _compute_layer(self, spec, ctx):
@@ -289,10 +327,13 @@ class View:
             )
 
     # -- layers -----------------------------------------------------------------------------------
-    def field_vectors(self, at=None, density: int | None = None) -> View:
+    def field_vectors(self, at=None, density: int | None = None, width="normal",
+                      opacity=1.0) -> View:
         """Arrows of the electric field E: on a grid that fills the region (``density`` arrows
         per axis), or at the given points ``at=[(x, y, z), ...]``. Length and colour show |E|
-        (log scale). Grid points on or very near a body are left out."""
+        (log scale). Grid points on or very near a body are left out. ``width`` and ``opacity``
+        set the layer's look (see :meth:`field_lines`)."""
+        look = _layer_style(width, opacity)
         pts = None
         if at is not None:
             pts = self._points(at, "at")
@@ -300,13 +341,22 @@ class View:
         if density is not None and (not isinstance(density, int) or density < 2):
             raise InvalidInputError(f"density must be a whole number of at least 2; "
                                     f"got {density!r}")
-        self.layers.append(VectorsSpec(pts, density))
+        self.layers.append(VectorsSpec(pts, density, *look))
         return self
 
-    def field_lines(self, count: int | None = None, plane=None) -> View:
+    def field_lines(self, count: int | None = None, plane=None, width="normal",
+                    opacity=style.FIELD_OPACITY) -> View:
         """Field lines from the charges, ``count`` of them from the body with the largest charge
         and proportionally fewer from the others. In a 3D view, ``plane="z=0"`` starts them only
-        in that plane. Arrowheads show the direction of E."""
+        in that plane. Arrowheads show the direction of E.
+
+        ``width`` is ``"thin"``, ``"normal"`` or ``"thick"`` (0.6, 1 and 1.6 times the default
+        width) or a number from 0.25 to 4; ``opacity`` is a number greater than 0 and at most 1
+        (1 is solid), for example ``view.field_lines(width="thin", opacity=0.5)``. Field lines and
+        equipotentials are drawn at 0.7 by default, so the charges and forces stand out, and the
+        other layers solid. Every call adds a layer, so the same kind of layer can be drawn twice
+        with different looks."""
+        look = _layer_style(width, opacity)
         if count is not None and (not isinstance(count, int) or count < 1):
             raise InvalidInputError(f"count must be a positive whole number; got {count!r}")
         cut = None
@@ -317,30 +367,34 @@ class View:
                     "plane=..."
                 )
             cut = parse_plane(plane, "plane")
-        self.layers.append(LinesSpec(count, cut))
+        self.layers.append(LinesSpec(count, cut, *look))
         return self
 
-    def forces(self, on=None, components: bool = False) -> View:
+    def forces(self, on=None, components: bool = False, width="normal", opacity=1.0) -> View:
         """Force arrows from ``System.force_on``: on one source, a list of sources, or (default)
         every finite source. Arrows share one scale; ``components=True`` also draws the x, y, z
-        components as dashed arrows."""
+        components as dashed arrows. ``width`` and ``opacity`` set the layer's look, labels
+        included (see :meth:`field_lines`)."""
+        look = _layer_style(width, opacity)
         targets = None
         if on is not None:
             targets = tuple(on) if isinstance(on, list | tuple) else (on,)
             for src in targets:
                 self.system._check_force_target(src)
-        self.layers.append(ForcesSpec(targets, bool(components)))
+        self.layers.append(ForcesSpec(targets, bool(components), *look))
         return self
 
-    def point(self, at, name: str) -> View:
+    def point(self, at, name: str, opacity=1.0) -> View:
         """Mark a point with a small dot and a label, for example ``view.point((a, 0, 0), "A")``.
-        Trailing digits in the name are shown as subscripts."""
+        Trailing digits in the name are shown as subscripts. ``opacity`` is a number greater than
+        0 and at most 1 (1 is solid), for the dot and its name."""
+        opacity = style.check_opacity(opacity)
         if not isinstance(name, str) or not name:
             raise InvalidInputError(f"a point needs a name such as \"A\"; got {name!r}")
         coords = as_point(at, f"point {name}")
         pos = np.array([c.value for c in coords], dtype=float)
         self._check_in_region(pos, name, self.current_region())
-        self.layers.append(PointSpec(pos, name))
+        self.layers.append(PointSpec(pos, name, opacity))
         return self
 
     def _check_in_region(self, pos, name, region):
@@ -353,10 +407,15 @@ class View:
             )
 
     def equipotentials(self, levels=contours.DEFAULT_LEVELS, plane=None,
-                       labels: bool = False) -> View:
+                       labels: bool = False, width="normal",
+                       opacity=style.FIELD_OPACITY) -> View:
         """Equipotential lines (V = const) in a plane: the cross-section plane, or in a 3D view
         ``plane`` (default ``"z=0"``). ``levels`` is a number of evenly spaced levels or a list of
-        potentials in volts; ``labels=True`` writes each line's potential next to it."""
+        potentials in volts; ``labels=True`` writes the lines' potentials next to them, leaving out
+        values that would overlap a name or another value (near a charge the lines crowd).
+        ``width`` and ``opacity`` set the layer's look, values included (see
+        :meth:`field_lines`)."""
+        look = _layer_style(width, opacity)
         if isinstance(levels, bool) or not (
                 (isinstance(levels, int) and levels >= 1)
                 or (isinstance(levels, list | tuple) and levels
@@ -377,7 +436,7 @@ class View:
         if labels or not isinstance(levels, int):
             self._check_reference()
         lv = levels if isinstance(levels, int) else tuple(float(v) for v in levels)
-        self.layers.append(EquipotentialsSpec(lv, where, bool(labels)))
+        self.layers.append(EquipotentialsSpec(lv, where, bool(labels), *look))
         return self
 
     def _axes(self, region: Region, unit) -> list[Axis]:
@@ -495,6 +554,11 @@ class _Context:
     region: Region
     bodies: list
     q_max: float | None
+
+
+def _layer_style(width, opacity) -> tuple[float, float]:
+    """A layer's checked ``(width factor, opacity)`` (design D4)."""
+    return style.width_scale(width), style.check_opacity(opacity)
 
 
 def _number(value: float) -> str:

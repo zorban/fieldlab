@@ -104,6 +104,32 @@ def test_refresh_adds_a_layer_and_keeps_the_camera(fake_window):
     assert np.allclose(seen["after_body"], seen["body"])     # the scene stays where it was moved
 
 
+
+def test_larger_text_after_refresh_keeps_the_camera(fake_window):
+    """view.text_size = "large" and refresh() in the prompt (sizes-and-opacity, system-view spec
+    "Changing the size in the window")."""
+    _, _, view = problem_4()
+    seen = {}
+
+    def drag_then_resize(scene):
+        scene.on_mouse_drag(np.zeros(3), np.array([0.3, 0.1, 0]), 1, 0)
+        seen["camera"] = _state(scene)
+        seen["names"] = [n.height for n in scene.fieldlab_parts["body_labels"]]
+        view.text_size = "large"
+        seen["thread"] = threading.Thread(target=scene.fieldlab_session.refresh)
+        seen["thread"].start()
+
+    def check(scene):
+        seen["thread"].join(timeout=10)
+        seen["after_names"] = [n.height for n in scene.fieldlab_parts["body_labels"]]
+        seen["after_camera"] = _state(scene)
+
+    fake_window(frames=20, actions={2: drag_then_resize, 15: check})
+    view.window(prompt=False)
+    assert not seen["thread"].is_alive()
+    assert np.allclose(np.array(seen["after_names"]) / np.array(seen["names"]), 1.25, rtol=1e-3)
+    assert _same(seen["after_camera"], seen["camera"])
+
 def test_r_restores_the_starting_3d_view(fake_window):
     _, _, view = problem_4()
     seen = {}

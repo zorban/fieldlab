@@ -26,19 +26,20 @@ BASELINE = Path(__file__).with_name("cairo_baseline.json")
 A = 0.2 * m
 
 
-def problem_4_3d():
+def problem_4_3d(**options):
     s = System()
     s.add(PointCharge(20 * pC, at=(-A, 0, 0), name="Q1"))
     s.add(PointCharge(20 * pC, at=(A, 0, 0), name="Q2"))
     q3 = s.add(PointCharge(-50 * pC, at=(0, 2 * A, 0), name="Q3"))
-    return s.view().field_lines().forces(on=q3, components=True).point((0, A, 0), "A")
+    return (s.view(**options).field_lines().forces(on=q3, components=True)
+            .point((0, A, 0), "A"))
 
 
-def dipole_section():
+def dipole_section(**options):
     s = System()
     s.add(PointCharge(1 * nC, at=(-5 * cm, 0, 0), name="Q1"))
     s.add(PointCharge(-1 * nC, at=(5 * cm, 0, 0), name="Q2"))
-    return (s.view(cross_section="z=0").field_lines().equipotentials(labels=True)
+    return (s.view(cross_section="z=0", **options).field_lines().equipotentials(labels=True)
             .field_vectors())
 
 

@@ -25,6 +25,9 @@ DECIMATE_TOL = 0.002
 DECIMATE_NEAR = 0.02
 #: Seeds start this many d_min away from their body.
 SEED_DISTANCE = 1.5
+#: A point charge is a point: its lines start on the drawn sphere, but never closer to the charge
+#: than this many d_min (closer, the drawn field is not accurate enough).
+POINT_SEED_DISTANCE = 1.05
 
 
 @dataclass
@@ -143,11 +146,15 @@ def _candidates(shape, sign, plane, region, n: int, offset: float, *, point_radi
     rest = [e for e in elements if e[2] not in ("dot", "ball")]
     if dots:
         # a point charge or a ball: evenly around it
-        center, w, _, radius = max(dots, key=lambda e: e[1])
+        center, w, kind, radius = max(dots, key=lambda e: e[1])
         if w <= 0:
             return np.zeros((0, 3)), np.zeros((0, 3))
         d = fibonacci_sphere(n) if plane is None else circle_directions(n, plane)
-        return center + (radius + offset) * d, d
+        if kind == "dot":   # on the sphere's surface
+            start = max(radius, offset * POINT_SEED_DISTANCE / SEED_DISTANCE)
+        else:               # a ball has a real surface: keep away from it
+            start = radius + offset
+        return center + start * d, d
     weights = np.array([e[1] for e in rest])
     for k, idx in enumerate(_stratified(weights, n)):
         m, _, kind, extra = rest[idx]

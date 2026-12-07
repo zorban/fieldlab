@@ -291,7 +291,7 @@ class System:
 
     # -- drawing ----------------------------------------------------------------------------------
     def view(self, cross_section=None, *, region=None, legend: bool = True, labels: bool = True,
-             alphabet: str | None = None):
+             alphabet: str | None = None, text_size: str | float | None = None):
         """A drawing of this system (needs the ``viz`` extra: Manim CE, ffmpeg and LaTeX).
 
         Example (book problem 4, chapter 1)::
@@ -313,11 +313,13 @@ class System:
         ``legend`` and ``labels`` turn the legend and the body names on or off. On-screen words
         are in Serbian Cyrillic; ``alphabet="latin"`` (or ``fieldlab.settings.alphabet``)
         switches them to Serbian Latin. Names and formulas always use Latin letters.
+        ``text_size`` is ``"small"``, ``"medium"`` (the default, or ``fieldlab.settings.text_size``)
+        or ``"large"``, or a number from 0.5 to 3 that scales all text.
         """
         from fieldlab.viz.view import View  # imported here: calculations never load manim
 
         return View(self, cross_section=cross_section, region=region, legend=legend,
-                    labels=labels, alphabet=alphabet)
+                    labels=labels, alphabet=alphabet, text_size=text_size)
 
     def __repr__(self) -> str:
         names = ", ".join(n for _, n in self._entries) or "empty"

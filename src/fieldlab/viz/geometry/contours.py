@@ -29,6 +29,7 @@ class ContoursLayer:
     lines: list[tuple[float, np.ndarray]] = field(default_factory=list)   # (level, (K, 3))
     converged: list[np.ndarray] = field(default_factory=list)            # per line, bool (K,)
     labels: list[tuple[np.ndarray, str]] = field(default_factory=list)   # (position, text)
+    label_levels: list[float] = field(default_factory=list)              # level of each label
     kind: str = "equipotentials"
 
 
@@ -123,6 +124,7 @@ def _place_labels(layer, sampler, region, avoid):
         best = candidates[int(np.argmax(score))]
         placed.append(best)
         layer.labels.append((best, style.format_si(level, "V")))
+        layer.label_levels.append(float(level))
 
 
 def _newton(V_of, sampler, plane, pts, level, span, max_step):

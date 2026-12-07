@@ -4,7 +4,10 @@
     uv run python scripts/render_review.py low        # faster
 
 Check: colours (red +, blue −), Cyrillic words (ђ ћ љ њ џ ј) and Latin ones (č ć š ž đ), names and
-formulas in Latin, text and formulas on one baseline, the legend, lines that end on charges.
+formulas in Latin, text and formulas on one baseline, the legend, lines that end on charges; the
+default look: names and forces stand out, values small and never overlapping, names on top;
+layer width and opacity: faded lines lighter, their labels matching without a dark halo, thick
+arrows with proportionate tips, legend swatches matching their layers.
 """
 
 from __future__ import annotations
@@ -14,10 +17,10 @@ import time
 import warnings
 from pathlib import Path
 
-from fieldlab import Ball, Disc, PointCharge, Ring, Strip, System, cos
+from fieldlab import Ball, Disc, InfiniteLine, PointCharge, Ring, Strip, System, cos
 from fieldlab.coords import phi
 from fieldlab.errors import FieldLabWarning
-from fieldlab.units import cm, m, nC, pC
+from fieldlab.units import cm, m, mm, nC, pC, uC
 
 OUT = Path("media/review")
 A = 0.2 * m
@@ -92,6 +95,56 @@ def p4_latin():
     return v.field_lines().forces(on=q3, components=True).point((0, A, 0), "A")
 
 
+def three_charges(**options):
+    """Three charges 10 mm apart, with labelled equipotentials: the crowded case."""
+    s = System("air")
+    s.add(PointCharge(1 * uC, (-10 * mm, 0, 0), name="Q1"))
+    s.add(PointCharge(1 * uC, (10 * mm, 0, 0), name="Q2"))
+    s.add(PointCharge(-1 * uC, (0, 10 * mm, 0), name="Q3"))
+    return s.view(**options).field_lines().equipotentials(labels=True).forces()
+
+
+def three_charges_3d():
+    return three_charges()
+
+
+def three_charges_section():
+    return three_charges(cross_section="z=0")
+
+
+def line_with_reference():
+    s = System(reference=(0, 20 * cm, 0))
+    s.add(InfiniteLine(Q_prime=1 * nC / m, through=(0, 0, 0), direction=(0, 0, 1), name="L"))
+    s.add(PointCharge(-1 * nC, at=(10 * cm, 0, 0), name="Q"))
+    return (s.view(cross_section="z=0").title("Бесконачна линија и наелектрисање")
+            .field_lines().equipotentials(labels=True).forces())
+
+
+def weak_and_strong():
+    s = System()
+    s.add(PointCharge(10 * nC, at=(-5 * cm, 0, 0), name="Q1"))
+    s.add(PointCharge(-0.3 * nC, at=(5 * cm, 0, 0), name="Q2"))
+    return (s.view(cross_section="z=0").title("Слабо поред јаког")
+            .field_lines().equipotentials(labels=True).forces())
+
+
+def p4_thin_and_thick():
+    """Layer width and opacity: quiet field lines, a strong force."""
+    s, q3 = problem_4()
+    return (s.view().title("Задатак 4: тихе линије, јака сила")
+            .field_lines(width="thin", opacity=0.5).forces(on=q3, width="thick"))
+
+
+def three_charges_light():
+    """Transparent equipotentials with their values, thin field vectors."""
+    s = System("air")
+    s.add(PointCharge(1 * uC, (-10 * mm, 0, 0), name="Q1"))
+    s.add(PointCharge(1 * uC, (10 * mm, 0, 0), name="Q2"))
+    s.add(PointCharge(-1 * uC, (0, 10 * mm, 0), name="Q3"))
+    return (s.view(cross_section="z=0").title("Три наелектрисања: провидне еквипотенцијале")
+            .equipotentials(labels=True, opacity=0.4).field_vectors(width="thin"))
+
+
 CASES = [
     ("01_zadatak4_svi_slojevi", p4_all_layers),
     ("02_dipol_presek", dipole_section),
@@ -102,6 +155,12 @@ CASES = [
     ("07_lopta", ball_lines),
     ("08_van_ravni_upozorenje", off_plane_section),
     ("09_zadatak4_latinica", p4_latin),
+    ("10_tri_naboja_3d", three_charges_3d),
+    ("11_tri_naboja_presek", three_charges_section),
+    ("12_linija_referenca", line_with_reference),
+    ("13_slabo_jako", weak_and_strong),
+    ("14_zadatak4_tanko_debelo", p4_thin_and_thick),
+    ("15_tri_naboja_providno", three_charges_light),
 ]
 
 

@@ -18,14 +18,98 @@ NEUTRAL = "#9E9E9E"
 AXES_COLOR = "#BDBDBD"
 LINE_COLOR = "#FFD54F"
 EQUIPOTENTIAL_COLOR = "#4DD0E1"
-FORCE_COLOR = "#FF9800"
+#: Magenta: no other colour in the picture is near it (sizes-and-opacity design D1).
+FORCE_COLOR = "#E040FB"
 POINT_COLOR = "#FFFFFF"
 TEXT_COLOR = "#FFFFFF"
 #: Field strength ramp, weak → strong (violet → yellow; light enough on a black background).
 MAGNITUDE_RAMP = ("#7B5EA7", "#3B7DD8", "#21A68C", "#8CD150", "#FDE725")
 
+# -- the default look (sizes-and-opacity design D1) -----------------------------------------------
+# Text in Manim font points, lines in Manim stroke widths. Names and forces stand out; the field
+# comes second; values and ticks last.
+NAME_SIZE = 30          # source and point names, force labels
+TITLE_SIZE = 30
+LEGEND_SIZE = 13
+AXIS_LABEL_SIZE = 18    # x [mm]
+TICK_SIZE = 14
+VALUE_SIZE = 13         # potentials on equipotentials
+WIDTHS = {"vectors": 3.0, "lines": 2.0, "equipotentials": 1.2, "forces": 8.0, "components": 4.0}
+
+# -- controls: words and factors (sizes-and-opacity design D4) -----------------------------------
+#: ``text_size=``: a word, or a number in TEXT_SIZE_RANGE; scales every text size above.
+TEXT_SIZES = {"small": 0.8, "medium": 1.0, "large": 1.25}
+TEXT_SIZE_RANGE = (0.5, 3.0)
+#: A layer's ``width=``: a word, or a number in LINE_WIDTH_RANGE; scales its WIDTHS entry.
+LINE_WIDTHS = {"thin": 0.6, "normal": 1.0, "thick": 1.6}
+LINE_WIDTH_RANGE = (0.25, 4.0)
+#: The default opacity of field lines and equipotentials: the field stays in the background so
+#: the charges and forces stand out (the user's review; ``opacity=1`` draws them solid).
+FIELD_OPACITY = 0.7
+
+
+def _words(words: dict[str, float]) -> str:
+    return ", ".join(f'"{w}"' for w in words)
+
+
+def _factor(value, words: dict[str, float], bounds: tuple[float, float], where: str) -> float:
+    """A word's factor, or a number checked against ``bounds`` (both ends included)."""
+    lo, hi = bounds
+    problem = (f'{where} must be one of {_words(words)} or a number from {lo:g} to {hi:g}; '
+               f"got {value!r}")
+    if isinstance(value, bool):
+        raise InvalidInputError(problem)
+    if isinstance(value, str):
+        if value in words:
+            return words[value]
+        raise InvalidInputError(problem)
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise InvalidInputError(problem) from None
+    if not math.isfinite(number) or not lo <= number <= hi:
+        raise InvalidInputError(problem)
+    return number
+
+
+def text_scale(value, where: str = "text_size") -> float:
+    """The factor for a text size: ``"small"`` 0.8, ``"medium"`` 1, ``"large"`` 1.25, or a
+    number from 0.5 to 3."""
+    return _factor(value, TEXT_SIZES, TEXT_SIZE_RANGE, where)
+
+
+def width_scale(value, where: str = "width") -> float:
+    """The factor for a layer's line width: ``"thin"`` 0.6, ``"normal"`` 1, ``"thick"`` 1.6, or
+    a number from 0.25 to 4."""
+    return _factor(value, LINE_WIDTHS, LINE_WIDTH_RANGE, where)
+
+
+def check_opacity(value, where: str = "opacity") -> float:
+    """An opacity: a number greater than 0 and at most 1 (1 is solid)."""
+    problem = (f"{where} must be a number greater than 0 and at most 1 (1 is solid); "
+               f"got {value!r}")
+    if isinstance(value, bool | str):
+        raise InvalidInputError(problem)
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        raise InvalidInputError(problem) from None
+    if not math.isfinite(number) or not 0 < number <= 1:
+        raise InvalidInputError(problem)
+    return number
+
+
+def resolve_text_size(value) -> float:
+    """The text factor for a view: the argument, else ``fieldlab.settings.text_size``."""
+    if value is not None:
+        return text_scale(value)
+    from fieldlab import settings
+
+    return text_scale(settings.text_size, where="fieldlab.settings.text_size")
+
+
 # -- sizes (fractions of the region's largest side) ------------------------------------------------
-POINT_CHARGE_RADIUS = 0.03
+POINT_CHARGE_RADIUS = 0.015
 MIN_POINT_RADIUS_RATIO = 0.4
 LABEL_OFFSET = 0.05
 FADE_LENGTH = 0.15

@@ -285,6 +285,40 @@ import fieldlab
 fieldlab.settings.alphabet = "latin"
 ```
 
+**Veličina teksta.** Imena naelektrisanja i sila su najveća, a vrednosti potencijala i brojevi
+na osama najmanji, da se ono važno vidi prvo. `s.view(text_size="large")` uveća sav tekst 1,25
+puta (za projektor), a `"small"` ga smanji na 0,8; `"medium"` je podrazumevana veličina. Broj od
+0,5 do 3 je faktor: `text_size=2` udvostruči sav tekst. Za sve slike u programu ili svesci:
+
+```python
+import fieldlab
+
+fieldlab.settings.text_size = "large"
+```
+
+U promptu pored prozora (ispod) `view.text_size = "large"` pa `refresh()` ponovo nacrta prozor
+sa većim tekstom.
+
+**Debljina i providnost linija.** Svaki sloj prima `width=` (debljina) i `opacity=`
+(neprovidnost), pa polje može da bude tiho, a sila da se ističe:
+
+```python
+    view = s.view()
+    view.field_lines(width="thin", opacity=0.5)
+    view.forces(on=q3, width="thick")
+    view.show()
+```
+
+`width` je `"thin"` (tanko), `"normal"` (podrazumevano) ili `"thick"` (debelo): linije i strelice
+su 0,6, 1 i 1,6 puta deblje; može i broj od 0,25 do 4. `opacity` je broj veći od 0 i najviše 1
+(puna boja), a 0,5 je napola providno. Linije polja i ekvipotencijale su podrazumevano 0,7, da se
+naelektrisanja i sile bolje vide; `view.field_lines(opacity=1)` ih crta punom bojom. Ostali slojevi
+su podrazumevano puni. Oznake sloja (vrednosti potencijala,
+oznake sila) imaju istu providnost, a u legendi se vidi debljina i providnost sloja.
+`view.point(...)` prima samo `opacity=`, a `field_vectors`, `field_lines`, `equipotentials` i
+`forces` primaju oba. Ponovni poziv istog metoda dodaje još jedan sloj, ne menja prvi: posle
+`view.field_lines()` poziv `view.field_lines(width="thick")` nacrta linije još jednom.
+
 ## Prozor sa mišem
 
 Umesto slike ili videa, `view.window()` otvara prozor u kome sistem okrećeš i uveličavaš mišem.

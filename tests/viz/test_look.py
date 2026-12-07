@@ -1,0 +1,254 @@
+"""The default look (sizes-and-opacity design D1–D3): names and forces stand out, the field comes
+second, values and ticks last; small point charges; names on top; no crowded values."""
+
+import numpy as np
+import pytest
+
+from fieldlab import PointCharge, System
+from fieldlab.units import m, uC
+from fieldlab.viz import style
+
+pytestmark = pytest.mark.viz
+D = 0.01 * m
+
+
+def three_charges(**options):
+    """The user's charges (elektrostatika/src/point_charges.py)."""
+    s = System("air")
+    s.add(PointCharge(1 * uC, (-D, 0, 0), name="Q1"))
+    s.add(PointCharge(1 * uC, (D, 0, 0), name="Q2"))
+    s.add(PointCharge(-1 * uC, (0, D, 0), name="Q3"))
+    return s.view(**options).field_lines().equipotentials(labels=True).forces()
+
+
+def build(view, tmp_path, check, quality="low_quality"):
+    """Render the view's scene with Cairo (a still) and run ``check(scene)``."""
+    import manim
+
+    cls = view.scene_class()
+    cls.animate_layers = False
+    with manim.tempconfig({"format": "png", "quality": quality, "verbosity": "ERROR",
+                           "media_dir": str(tmp_path / "media"), "disable_caching": True,
+                           "progress_bar": "none"}):
+        scene = cls()
+        scene.render()
+        return check(scene)
+
+
+def _layer(scene, kind):
+    computed = scene.fieldlab_view
+    for layer, (group, labels) in zip(computed.layers, scene.fieldlab_parts["layers"],
+                                      strict=True):
+        if layer.kind == kind:
+            return layer, group, labels
+    raise AssertionError(f"no {kind} layer")
+
+
+def test_names_and_forces_stand_out(tmp_path):
+    def check(scene):
+        _, _, values = _layer(scene, "equipotentials")
+        _, _, forces = _layer(scene, "forces")
+        names = scene.fieldlab_parts["body_labels"]
+        assert values and forces and len(names) == 3
+        tallest_value = max(v.height for v in values)
+        for label in [*names, *forces]:
+            assert label.height > 2 * tallest_value
+        _, equipotentials, _ = _layer(scene, "equipotentials")
+        _, lines, _ = _layer(scene, "lines")
+        eq_width = max(mob.get_stroke_width() for mob in equipotentials)
+        line_width = min(mob.get_stroke_width() for mob in lines if mob.get_stroke_width() > 0)
+        assert eq_width < line_width
+
+    build(three_charges(cross_section="z=0"), tmp_path, check)
+
+
+def _dots(computed):
+    return [p for body in computed.bodies for p in body.primitives if hasattr(p, "radius")]
+
+
+def _start_distances(computed, ends=False):
+    """Distance of each field line's start (with ``ends``, also its end) from the nearest
+    charge, and that charge's dot."""
+    dots = _dots(computed)
+    centres = np.array([d.position for d in dots])
+    lines = next(layer for layer in computed.layers if layer.kind == "lines")
+    out = []
+    for line in lines.lines:
+        for end in (line[0], line[-1]) if ends else (line[0],):    # oriented along E
+            dist = np.linalg.norm(centres - end, axis=1)
+            i = int(dist.argmin())
+            out.append((dist[i], dots[i]))
+    return out
+
+
+def test_small_point_charges_and_lines_from_their_surface():
+    from fieldlab.viz.geometry.lines import POINT_SEED_DISTANCE
+
+    computed = three_charges(cross_section="z=0").compute()
+    size = computed.region.size
+    dots = _dots(computed)
+    assert len(dots) == 3
+    assert max(d.radius for d in dots) == pytest.approx(style.POINT_CHARGE_RADIUS * size)
+    assert max(d.radius for d in dots) > POINT_SEED_DISTANCE * 0.01 * size
+    starts = [dist / dot.radius for dist, dot in _start_distances(computed)
+              if dist < 1.01 * dot.radius]
+    assert len(starts) >= 16                   # every line leaves a positive charge's surface
+    assert all(r == pytest.approx(1.0, abs=1e-6) for r in starts)
+
+
+def test_lines_from_a_weak_charge_keep_the_accurate_distance():
+    """A sphere smaller than 1.05 d_min: lines start at 1.05 d_min, never closer."""
+    from fieldlab.viz.geometry.lines import POINT_SEED_DISTANCE
+
+    s = System("air")
+    s.add(PointCharge(1 * uC, (-D, 0, 0), name="Q1"))
+    s.add(PointCharge(0.02 * uC, (D, 0, 0), name="Q2"))
+    computed = s.view(cross_section="z=0").field_lines(count=40).compute()
+    d_min = 0.01 * computed.region.size
+    weak = min(_dots(computed), key=lambda d: d.radius)
+    assert weak.radius < POINT_SEED_DISTANCE * d_min
+    near = [dist for dist, dot in _start_distances(computed, ends=True)
+            if dot is weak and dist < 2 * d_min]
+    assert near and all(dist >= POINT_SEED_DISTANCE * d_min * (1 - 1e-6) for dist in near)
+
+
+@pytest.mark.parametrize("options", [{}, {"cross_section": "z=0"}], ids=["3d", "section"])
+def test_names_are_drawn_on_top(tmp_path, options):
+    def check(scene):
+        parts = scene.fieldlab_parts
+        names = parts["names"]
+        assert len(names) == 6                      # three charges, three force labels
+        camera = scene.renderer.camera
+        order = camera.get_mobjects_to_display(scene.mobjects)
+        name_ids = {id(sub) for n in names for sub in n.get_family()}
+        drawn = [id(mob) for mob in order]
+        first_name = min(i for i, mid in enumerate(drawn) if mid in name_ids)
+        field = {id(sub) for group, _ in parts["layers"] for sub in group.get_family()}
+        field |= {id(sub) for sub in parts["bodies"].get_family()}
+        assert all(i < first_name for i, mid in enumerate(drawn) if mid in field)
+
+        # pixels: where a charge's (white) name has ink, the full picture is white too
+        body_names = parts["body_labels"]
+        camera.reset()
+        camera.capture_mobjects(body_names)
+        mask = camera.pixel_array[..., :3].min(axis=2) > 200
+        camera.reset()
+        camera.capture_mobjects(scene.mobjects)
+        full = camera.pixel_array[..., :3]
+        assert mask.sum() > 50
+        assert (full[mask].min(axis=1) > 180).mean() > 0.95
+
+    build(three_charges(**options), tmp_path, check)
+
+
+def _boxes_overlap(a, b):
+    return not (a.get_right()[0] < b.get_left()[0] or b.get_right()[0] < a.get_left()[0]
+                or a.get_top()[1] < b.get_bottom()[1] or b.get_top()[1] < a.get_bottom()[1])
+
+
+@pytest.mark.parametrize("options", [{}, {"cross_section": "z=0"}], ids=["3d", "section"])
+def test_crowded_values_are_left_out(tmp_path, options):
+    def check(scene):
+        parts = scene.fieldlab_parts
+        layer, _, _ = _layer(scene, "equipotentials")
+        values, names = parts["values"], parts["names"]
+        assert 0 < len(values) < len(layer.labels)          # some kept, some left out
+        on_screen = set(map(id, scene.mobjects))
+        assert all(id(v) in on_screen for v in values)
+        levels = {level for level, _ in layer.lines}
+        assert all(v.fieldlab_level in levels for v in values)
+        for i, v in enumerate(values):
+            for other in [*values[i + 1:], *names]:
+                if "cross_section" in options:
+                    assert not _boxes_overlap(v, other)
+                else:
+                    assert np.linalg.norm(v.get_center() - other.get_center()) >= \
+                        min(v.width, getattr(other, "width", v.width)) * (1 - 1e-9)
+
+    build(three_charges(**options), tmp_path, check)
+
+
+def weak_and_strong(**options):
+    """10 nC next to −0.3 nC: the weak charge's dot is small, and its force arrow starts on it."""
+    from fieldlab.units import cm, nC
+
+    s = System("air")
+    s.add(PointCharge(10 * nC, (-5 * cm, 0, 0), name="Q1"))
+    s.add(PointCharge(-0.3 * nC, (5 * cm, 0, 0), name="Q2"))
+    return s.view(**options).field_lines().forces()
+
+
+@pytest.mark.parametrize("options", [{}, {"cross_section": "z=0"}], ids=["3d", "section"])
+def test_point_charges_are_drawn_above_force_arrows(tmp_path, options):
+    def check(scene):
+        parts = scene.fieldlab_parts
+        points, names = parts["points"], parts["names"]
+        assert len(points) == 2
+        camera = scene.renderer.camera
+        drawn = [id(mob) for mob in camera.get_mobjects_to_display(scene.mobjects)]
+        point_ids = {id(sub) for p in points for sub in p.get_family()}
+        name_ids = {id(sub) for n in names for sub in n.get_family()}
+        field = {id(sub) for group, _ in parts["layers"] for sub in group.get_family()}
+        first_point = min(i for i, mid in enumerate(drawn) if mid in point_ids)
+        last_point = max(i for i, mid in enumerate(drawn) if mid in point_ids)
+        first_name = min(i for i, mid in enumerate(drawn) if mid in name_ids)
+        assert all(i < first_point for i, mid in enumerate(drawn) if mid in field)
+        assert last_point < first_name
+
+        if not options:
+            import manim
+            assert all(isinstance(p[0], manim.Sphere) for p in points)   # not a flat dot
+        # pixels: the weak charge's dot looks the same in the full picture (except under names)
+        weak = points[1]
+        camera.reset()
+        camera.capture_mobjects([weak])
+        alone = camera.pixel_array[..., :3].astype(int)
+        # the dot's core: its lit pixels less a one-pixel rim (anti-aliased edge pixels blend
+        # with whatever lies behind)
+        lit = alone.max(axis=2) > 30
+        mask = lit.copy()
+        mask[1:] &= lit[:-1]
+        mask[:-1] &= lit[1:]
+        mask[:, 1:] &= lit[:, :-1]
+        mask[:, :-1] &= lit[:, 1:]
+        # names are drawn on top, with a dark outline: leave out the pixels of their boxes
+        import manim
+
+        for name in names:
+            corners = np.array([name.get_corner(manim.DL), name.get_corner(manim.UR)])
+            if hasattr(camera, "project_points") and name in camera.fixed_orientation_mobjects:
+                corners += camera.project_point(name.get_center()) - name.get_center()
+            (x0, y1), (x1, y0) = camera.points_to_pixel_coords(name, corners)[:, :2]
+            mask[max(y0 - 2, 0):y1 + 3, max(x0 - 2, 0):x1 + 3] = False
+        camera.reset()
+        camera.capture_mobjects(scene.mobjects)
+        full = camera.pixel_array[..., :3].astype(int)
+        assert mask.sum() > 20
+        same = np.abs(full[mask] - alone[mask]).max(axis=1) < 40
+        assert same.mean() > 0.95
+
+    build(weak_and_strong(**options), tmp_path, check, quality="medium_quality")
+
+
+@pytest.mark.parametrize("options", [{}, {"cross_section": "z=0"}], ids=["3d", "section"])
+def test_legend_is_in_the_bottom_right_corner(tmp_path, options):
+    import manim
+
+    def check(scene):
+        parts = scene.fieldlab_parts
+        legend = parts["legend"]
+        half_w, half_h = manim.config.frame_width / 2, manim.config.frame_height / 2
+        assert legend.get_right()[0] == pytest.approx(half_w - 0.3, abs=1e-6)
+        assert legend.get_bottom()[1] == pytest.approx(-half_h + 0.3, abs=1e-6)
+        assert legend.get_top()[1] < 0                    # well below the title
+        for row in legend:
+            text = row[1]
+            assert max(sub.font_size for sub in text.get_family()
+                       if hasattr(sub, "font_size")) <= style.LEGEND_SIZE * 1.15 + 1e-6
+        if "cross_section" in options:
+            plot = [parts["axes"], *parts["axis_labels"], *parts["ticks"], parts["bodies"],
+                    *parts["body_labels"], *(g for g, _ in parts["layers"] if len(g)),
+                    *(lab for _, labs in parts["layers"] for lab in labs)]
+            assert not any(_boxes_overlap(legend, mob) for mob in plot)
+
+    build(three_charges(**options), tmp_path, check)

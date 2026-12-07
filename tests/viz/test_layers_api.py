@@ -132,3 +132,95 @@ def test_chained_calls_problem_4():
     q3 = s.add(PointCharge(-50 * pC, at=(0, 0.4, 0)))
     c = s.view().field_lines().forces(on=q3).compute()
     assert [layer.kind for layer in c.layers] == ["lines", "forces"]
+
+
+# -- width and opacity (sizes-and-opacity, task 4.1) ----------------------------------------------
+def _dipole():
+    s = System()
+    s.add(PointCharge(1 * nC, at=(-0.1, 0, 0), name="Q1"))
+    s.add(PointCharge(-1 * nC, at=(0.1, 0, 0), name="Q2"))
+    return s
+
+
+WIDTH_WORDS = r'"thin", "normal", "thick" or a number from 0\.25 to 4'
+OPACITY_RANGE = r"greater than 0 and at most 1"
+
+
+@pytest.mark.parametrize("method", ["field_vectors", "field_lines", "equipotentials", "forces"])
+@pytest.mark.parametrize("width", ["bold", 0, 0.2, 5, True, False, float("nan"), None])
+def test_wrong_width_raises_at_the_call(method, width):
+    from fieldlab import InvalidInputError
+
+    view = _dipole().view()
+    with pytest.raises(InvalidInputError, match=WIDTH_WORDS):
+        getattr(view, method)(width=width)
+    assert view.layers == []
+
+
+@pytest.mark.parametrize("method", ["field_vectors", "field_lines", "equipotentials", "forces",
+                                    "point"])
+@pytest.mark.parametrize("opacity", [0, -0.5, 1.01, True, "half", float("inf"), None])
+def test_wrong_opacity_raises_at_the_call(method, opacity):
+    from fieldlab import InvalidInputError
+
+    view = _dipole().view()
+    args = ((0, 0.05, 0), "A") if method == "point" else ()
+    with pytest.raises(InvalidInputError, match=OPACITY_RANGE):
+        getattr(view, method)(*args, opacity=opacity)
+    assert view.layers == []
+
+
+def test_specs_hold_the_factors():
+    view = (_dipole().view()
+            .field_vectors(width="thin", opacity=0.3)
+            .field_lines(width=2.5)
+            .equipotentials(opacity=0.4)
+            .forces(width="thick", opacity=1)
+            .point((0, 0.05, 0), "A", opacity=0.5)
+            .field_lines())
+    looks = [(getattr(spec, "width", None), spec.opacity) for spec in view.layers]
+    assert looks == [(0.6, 0.3), (2.5, 0.7), (1.0, 0.4), (1.6, 1.0), (None, 0.5), (1.0, 0.7)]
+
+
+def test_two_field_line_layers_keep_their_styles():
+    from fieldlab.viz.view import LayerStyle
+
+    c = (_dipole().view(cross_section="z=0")
+         .field_lines(width="thin", opacity=0.5)
+         .field_lines(width="thick")
+         .point((0, 0.05, 0), "A", opacity=0.25)
+         .compute())
+    assert [layer.kind for layer in c.layers] == ["lines", "lines", "point"]
+    assert c.layer_styles == [LayerStyle(0.6, 0.5), LayerStyle(1.6, 0.7), LayerStyle(1.0, 0.25)]
+    assert [e.style for e in c.legend] == c.layer_styles
+
+
+def test_force_legend_entries_share_their_layer_style():
+    from fieldlab.viz.view import LayerStyle
+
+    c = _dipole().view().forces(width="thin", opacity=0.7).compute()
+    assert len(c.legend) == 2
+    assert all(e.style == LayerStyle(0.6, 0.7) for e in c.legend)
+
+
+def test_defaults_normal_width_and_a_quiet_field():
+    """Field lines and equipotentials at 0.7 so charges and forces stand out (user's review);
+    the other layers solid."""
+    from fieldlab.viz.view import LayerStyle
+
+    c = (_dipole().view().field_lines().equipotentials().field_vectors().forces()
+         .point((0, 0.05, 0), "A").compute())
+    assert c.layer_styles == [LayerStyle(1.0, 0.7), LayerStyle(1.0, 0.7), LayerStyle(),
+                              LayerStyle(), LayerStyle()]
+    assert LayerStyle() == LayerStyle(1.0, 1.0)
+
+
+@pytest.mark.parametrize("method", ["field_vectors", "field_lines", "equipotentials", "forces",
+                                    "point"])
+def test_layer_docstrings_mention_the_look(method):
+    from fieldlab.viz.view import View
+
+    doc = getattr(View, method).__doc__
+    assert "opacity" in doc
+    if method != "point":
+        assert "width" in doc

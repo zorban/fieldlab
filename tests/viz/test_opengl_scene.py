@@ -77,6 +77,16 @@ def _check_parts(scene, three_d):
     for overlay in (parts["title"], parts["legend"]):
         if overlay is not None:
             assert overlay.is_fixed_in_frame and id(overlay) in on_screen
+    # names on top: OpenGL draws in scene order, so they come after every layer and body;
+    # point charges come after every layer and before the names (each body is its own mobject)
+    order = [id(mob) for mob in scene.mobjects]
+    first_name = min(order.index(id(n)) for n in parts["names"])
+    points = parts["points"]
+    assert len(points) == len(parts["bodies"])                  # problem 4: point charges only
+    first_point = min(order.index(id(p)) for p in points)
+    for group, _ in parts["layers"]:
+        assert order.index(id(group)) < first_point
+    assert max(order.index(id(p)) for p in points) < first_name
 
 
 def test_names_are_drawn(tmp_path):
@@ -114,3 +124,50 @@ def test_text_is_drawn_thin_and_without_an_outline(tmp_path):
         assert scene.renderer.fieldlab_thin_text and OPENGL_TEXT_ANTI_ALIAS < 1.5
 
     render_opengl(dipole_section(), tmp_path, check)
+
+
+def test_large_text_under_opengl(tmp_path):
+    """text_size (sizes-and-opacity design D6) under OpenGL: names 1.25 times as tall, fixed in
+    orientation and drawn last, text still thin."""
+    seen = {}
+
+    def heights(key):
+        def check(scene):
+            seen[key] = [n.height for n in scene.fieldlab_parts["body_labels"]]
+            if key == "large":
+                _check_parts(scene, three_d=True)
+                assert scene.renderer.fieldlab_thin_text
+                assert all(n.fieldlab_text for n in scene.fieldlab_parts["body_labels"])
+        return check
+
+    render_opengl(problem_4(), tmp_path, heights("medium"))
+    frame = render_opengl(problem_4(text_size="large"), tmp_path, heights("large"))
+    assert _bright(frame) > 0
+    assert np.allclose(np.array(seen["large"]) / np.array(seen["medium"]), 1.25, rtol=1e-3)
+
+
+def test_half_transparent_layers_under_opengl(tmp_path):
+    """Layer width and opacity (sizes-and-opacity design D6) under OpenGL: the scene builds, and
+    where the lines run the frame is darker than with opaque lines."""
+    def section(**look):
+        s = System()
+        s.add(PointCharge(1 * nC, at=(-5 * cm, 0, 0), name="Q1"))
+        s.add(PointCharge(-1 * nC, at=(5 * cm, 0, 0), name="Q2"))
+        lines = {"opacity": 0.5 if look else 1.0}
+        values = {"opacity": 0.4 if look else 1.0}
+        return (s.view(cross_section="z=0").title("Дипол")
+                .field_lines(width="thin", **lines).equipotentials(labels=True, **values))
+
+    def check(scene):
+        _check_parts(scene, three_d=False)
+        assert scene.fieldlab_view.layer_styles[0].opacity == (0.5 if faded else 1.0)
+
+    faded = False
+    opaque = render_opengl(section(), tmp_path, check).astype(float)
+    faded = True
+    light = render_opengl(section(faded=True), tmp_path, check).astype(float)
+    drawn = opaque.max(axis=2) > 60          # lines, arrowheads, text and bodies
+    changed = np.abs(opaque - light).max(axis=2) > 20
+    assert changed.sum() > 500               # the lines and values changed, not just a few pixels
+    assert light[drawn].mean() < 0.85 * opaque[drawn].mean()
+    assert light[changed].max(axis=1).mean() < opaque[changed].max(axis=1).mean()

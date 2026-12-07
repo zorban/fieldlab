@@ -20,11 +20,16 @@ import numpy as np
 from fieldlab.viz import require_manim, style
 from fieldlab.viz import shapes as sh
 from fieldlab.viz.labels import si_tex
+from fieldlab.viz.style import (
+    AXIS_LABEL_SIZE,
+    LEGEND_SIZE,
+    NAME_SIZE,
+    TICK_SIZE,
+    TITLE_SIZE,
+    VALUE_SIZE,
+    WIDTHS,
+)
 
-TITLE_SIZE = 30
-LEGEND_SIZE = 20
-LABEL_SIZE = 26
-TICK_SIZE = 16
 ORBIT_SECONDS = 8.0
 #: Anti-aliasing margin for text under OpenGL (pixels). OpenGL widens every filled shape by
 #: Manim's 1.5, which makes small glyphs look bold; 0.25 is close to Cairo's letter weight, and 0
@@ -33,10 +38,24 @@ OPENGL_TEXT_ANTI_ALIAS = 0.25
 #: OpenGL's camera angle θ is measured from a different axis than Cairo's (degrees to add).
 OPENGL_THETA_OFFSET = 90.0
 LAYER_SECONDS = 1.2
-#: Legend rows wider than this (scene units) are wrapped onto more lines.
-LEGEND_MAX_WIDTH = 4.6
+#: Manim's default arrow tip length, which also caps a tip (a thick layer needs longer ones).
+ARROW_TIP_LENGTH = 0.35
+#: Legend rows wider than this (scene units, at the medium text size) are wrapped onto more
+#: lines; with a larger text size it grows, up to LEGEND_MAX_FRAME of the frame's width.
+LEGEND_MAX_WIDTH = 3.0
+LEGEND_MAX_FRAME = 0.4
+#: Distance of the title and the legend from the frame's edges.
+OVERLAY_EDGE = 0.3
+#: Cairo ThreeDCamera's focal distance (its default), for the screen box of a 3D plot.
+FOCAL_DISTANCE = 20.0
+#: At most this many scale-and-shift steps when fitting the plot (labels keep their size).
+FIT_STEPS = 12
 #: Free space kept at the frame edges and between the plot, the title and the legend.
 MARGIN = 0.25
+#: Names (sources, points, forces) are drawn above everything else (Cairo sorts by z_index).
+NAME_Z_INDEX = 10
+#: Point charges are drawn above the layers' lines and arrows, under the names (design D2).
+POINT_Z_INDEX = 5
 #: In 3D, tick values closer than this (scene units) to a name label are left out.
 TICK_CLEARANCE_3D = 0.5
 
@@ -114,6 +133,11 @@ def build_scene_class(view):
     class FieldLabScene(base):
         animate_layers = True
 
+        if three_d:
+            def __init__(self, *args, **kwargs):
+                kwargs.setdefault("camera_class", _layered_three_d_camera(m))
+                super().__init__(*args, **kwargs)
+
         def construct(self):
             computed = view.compute()
             self.fieldlab_view = computed
@@ -122,6 +146,21 @@ def build_scene_class(view):
 
     FieldLabScene.__name__ = "FieldLabScene"
     return FieldLabScene
+
+
+def _layered_three_d_camera(m):
+    """Cairo's 3D camera, keeping ``z_index`` order after its depth sort (design D2).
+
+    ``ThreeDCamera`` draws the shaded faces of every sphere before all flat mobjects, whatever
+    their ``z_index``. Sorting its result again by ``z_index`` (a stable sort) lifts point charges
+    above the layers and names above everything, and keeps the faces' depth order within a level.
+    """
+    class _LayeredThreeDCamera(m.ThreeDCamera):
+        def get_mobjects_to_display(self, *args, **kwargs):
+            mobjects = super().get_mobjects_to_display(*args, **kwargs)
+            return sorted(mobjects, key=lambda mob: mob.z_index)
+
+    return _LayeredThreeDCamera
 
 
 def _uses_opengl(m) -> bool:
@@ -162,14 +201,31 @@ class _Builder:
         self.m, self.c, self.scene, self.three_d = m, computed, scene, three_d
         self.map = _Mapper(computed)
         self.opengl = _uses_opengl(m)
+        #: the view's text size factor (1 = medium, design D6)
+        self.k = computed.text_scale
 
     # -- helpers ----------------------------------------------------------------------------------
-    def _label(self, tex, at, size=LABEL_SIZE, color=style.TEXT_COLOR, opacity=1.0):
+    def _label(self, tex, at, size=None, color=style.TEXT_COLOR, opacity=1.0, away_from=None):
+        """A LaTeX label centred at ``at``; ``size`` (default: the name size) is scaled by the
+        view's text size. A label larger than medium moves away from ``away_from`` (a scene
+        point: its body or arrow) by the growth of its half diagonal, so it stays beside it."""
         from fieldlab.viz.tex import serbian_tex_template
 
+        size = (NAME_SIZE if size is None else size) * self.k
         mob = self.m.MathTex(tex, tex_template=serbian_tex_template(), font_size=size,
                              color=color)
-        mob.move_to(self.map.one(at))
+        center = self.map.one(at)
+        if self.k > 1 and away_from is not None:
+            direction = center - np.asarray(away_from, dtype=float)
+            norm = np.linalg.norm(direction)
+            if norm > 0:
+                half_diagonal = np.hypot(mob.width, mob.height) / 2 / self.k
+                center = center + direction / norm * (self.k - 1) * half_diagonal
+        mob.move_to(center)
+        if away_from is not None:
+            # what the label belongs to: when the plot is made smaller the label keeps its
+            # offset from this point (_fit_inside)
+            mob.fieldlab_anchor = np.array(away_from, dtype=float)
         mob.set_opacity(opacity)
         return _outlined(self.m, mob)
 
@@ -227,11 +283,14 @@ class _Builder:
         return tri
 
     def _arrow(self, start, vector, color, width, opacity=1.0, tip=0.18):
+        """An arrow with a tip ``tip`` long (scene units), at most half the arrow's length."""
         s, e = self.map.one(start), self.map.one(np.asarray(start) + vector)
         length = np.linalg.norm(e - s)
         if length == 0:
             return None
+        # Manim also caps a tip at its default length (0.35); a thick layer may need more
         return self.m.Arrow(s, e, buff=0, stroke_width=width, color=color,
+                            tip_length=max(ARROW_TIP_LENGTH, tip),
                             max_tip_length_to_length_ratio=min(0.5, tip / length),
                             max_stroke_width_to_length_ratio=1e3).set_opacity(opacity)
 
@@ -259,14 +318,16 @@ class _Builder:
                 group.add(m.Line(q - off, q + off, stroke_width=2, color=style.AXES_COLOR))
                 if not label_it:
                     continue    # "0" once at the origin; nothing hidden under a charge
-                lab = _outlined(m, m.MathTex(text, font_size=TICK_SIZE, color=style.AXES_COLOR))
-                lab.move_to(q + 3.5 * off)
+                lab = _outlined(m, m.MathTex(text, font_size=TICK_SIZE * self.k,
+                                             color=style.AXES_COLOR))
+                lab.move_to(q + (1 + 2.5 * self.k) * off)
                 ticks.append(lab)
             end = self.map.one(b)
             direction = end - self.map.one(a)
             direction /= np.linalg.norm(direction)
-            lab = m.MathTex(axis.label_tex, font_size=TICK_SIZE + 4, color=style.AXES_COLOR)
-            lab.move_to(end + 0.45 * direction)
+            lab = m.MathTex(axis.label_tex, font_size=AXIS_LABEL_SIZE * self.k,
+                            color=style.AXES_COLOR)
+            lab.move_to(end + 0.45 * self.k * direction)
             labels.append(lab)
         return group, labels, ticks
 
@@ -292,7 +353,7 @@ class _Builder:
             if isinstance(p, sh.Dot):
                 color = style.charge_color(p.value, p.scale)
                 r = self.map.length(p.radius)
-                if self.three_d and not shape.faded and p.radius > 0.02 * self.c.region.size * 0.3:
+                if self.three_d and not shape.faded:      # a ball, from every side
                     mob = m.Sphere(self.map.one(p.position), radius=r, resolution=(10, 20))
                     mob.set_fill(color, opacity=p.opacity).set_stroke(width=0)
                     mob.set_color(color)
@@ -332,63 +393,86 @@ class _Builder:
                           .move_to(self.map.one(p.center)))
         if shape.faded:
             group.set_opacity(faded)
+        # a source drawn as dots only (a point charge, or a line seen end-on) is drawn above the
+        # layers, so a force arrow from its centre does not hide its sign (design D2)
+        group.fieldlab_point = bool(shape.primitives) and all(
+            isinstance(p, sh.Dot) for p in shape.primitives)
         label = None
         if self.c.labels and shape.label_anchor is not None:
             from fieldlab.viz.labels import to_tex
 
-            label = self._label(to_tex(shape.name), shape.label_anchor, opacity=faded)
+            label = self._label(to_tex(shape.name), shape.label_anchor, opacity=faded,
+                                away_from=group.get_center() if len(group) else None)
         return group, label
 
-    def layer(self, layer):
+    def layer(self, layer, look=None):
+        """One layer's group and labels, drawn with its style ``look`` (width factor ``w`` and
+        opacity ``o``, design D6)."""
         m = self.m
+        w, o = (1.0, 1.0) if look is None else (look.width, look.opacity)
         group, labels = m.VGroup(), []
         if layer.kind == "vectors":
             for p, d, length, t in zip(layer.starts, layer.directions, layer.lengths, layer.t,
                                        strict=True):
-                a = self._arrow(p, d * length, style.magnitude_color(t), 3,
-                                tip=0.35 * self.map.length(length))
+                a = self._arrow(p, d * length, style.magnitude_color(t), WIDTHS["vectors"] * w,
+                                o, tip=0.35 * self.map.length(length) * w)
                 if a is not None:
                     group.add(a)
         elif layer.kind == "lines":
             for line in layer.lines:
-                group.add(self._polyline(line, style.LINE_COLOR, 2.5))
-            size = 0.025 * self.c.region.size * self.c.region.scale
+                group.add(self._polyline(line, style.LINE_COLOR, WIDTHS["lines"] * w, o))
+            size = 0.025 * self.c.region.size * self.c.region.scale * w
             for pos, d in layer.arrows:
-                tri = self._triangle(pos, d * 1e-3 * self.c.region.size, size, style.LINE_COLOR)
+                tri = self._triangle(pos, d * 1e-3 * self.c.region.size, size, style.LINE_COLOR,
+                                     o)
                 if tri is not None:
                     group.add(tri)
         elif layer.kind == "equipotentials":
             for _, pts in layer.lines:
-                group.add(self._polyline(pts, style.EQUIPOTENTIAL_COLOR, 2))
-            for pos, text in layer.labels:
-                labels.append(self._label(si_tex(text), pos, size=TICK_SIZE + 2,
-                                          color=style.EQUIPOTENTIAL_COLOR))
+                group.add(self._polyline(pts, style.EQUIPOTENTIAL_COLOR,
+                                         WIDTHS["equipotentials"] * w, o))
+            for (pos, text), level in zip(layer.labels, layer.label_levels, strict=True):
+                value = self._label(si_tex(text), pos, size=VALUE_SIZE,
+                                    color=style.EQUIPOTENTIAL_COLOR, opacity=o)
+                value.fieldlab_level = level
+                labels.append(value)
         elif layer.kind == "forces":
             for arrow in layer.arrows:
                 if arrow.zero:
                     labels.append(self._label("F = 0", arrow.start + np.array(
-                        [0, 0.06 * self.c.region.size, 0]), color=style.FORCE_COLOR))
+                        [0, 0.06 * self.c.region.size, 0]), color=style.FORCE_COLOR,
+                        opacity=o, away_from=self.map.one(arrow.start)))
                     continue
-                a = self._arrow(arrow.start, arrow.vector, style.FORCE_COLOR, 8, tip=0.3)
+                a = self._arrow(arrow.start, arrow.vector, style.FORCE_COLOR,
+                                WIDTHS["forces"] * w, o, tip=0.3 * w)
                 if a is not None:
                     group.add(a)
                 for _, comp in arrow.components:
                     s = self.map.one(arrow.start)
                     e = self.map.one(arrow.start + comp)
-                    group.add(m.DashedLine(s, e, stroke_width=4, color=style.FORCE_COLOR))
+                    # stroke only: set_opacity would also fill the dashes
+                    group.add(m.DashedLine(s, e, stroke_width=WIDTHS["components"] * w,
+                                           color=style.FORCE_COLOR).set_stroke(opacity=o))
                     tri = self._triangle(arrow.start + comp, comp,
-                                         0.18, style.FORCE_COLOR)
+                                         0.18 * w, style.FORCE_COLOR, o)
                     if tri is not None:
                         group.add(tri)
                 tip = arrow.start + arrow.vector * 1.12
+                if w > 1:
+                    # a thick arrow's wider tip: the label moves out by the extra half width
+                    extra = (w - 1) * 0.3 / 2 / self.c.region.scale
+                    tip = tip + arrow.vector / np.linalg.norm(arrow.vector) * extra
                 labels.append(self._label(rf"\vec F_{{{arrow.name_tex}}}", tip,
-                                          color=style.FORCE_COLOR))
+                                          color=style.FORCE_COLOR, opacity=o,
+                                          away_from=self.map.one(arrow.start)))
         elif layer.kind == "point":
-            opacity = style.PROJECTION_OPACITY if layer.faded else 1.0
+            # the layer's opacity times the projection fade of a point outside the plane
+            opacity = o * (style.PROJECTION_OPACITY if layer.faded else 1.0)
             group.add(m.Dot(self.map.one(layer.position), radius=0.05,
                             color=style.POINT_COLOR).set_opacity(opacity))
             off = np.array([0.04, 0.04, 0.0]) * self.c.region.size
-            labels.append(self._label(layer.name_tex, layer.position + off, opacity=opacity))
+            labels.append(self._label(layer.name_tex, layer.position + off, opacity=opacity,
+                                      away_from=self.map.one(layer.position)))
         return group, labels
 
     def legend(self):
@@ -397,64 +481,172 @@ class _Builder:
         swatch_color = {"vectors": style.MAGNITUDE_RAMP[-1], "lines": style.LINE_COLOR,
                         "equipotentials": style.EQUIPOTENTIAL_COLOR, "force": style.FORCE_COLOR,
                         "point": style.POINT_COLOR}
+        k = self.k                  # the legend scales as a block (design D6)
         for entry in self.c.legend:
             text = self._legend_text(entry.parts)
+            # the swatch has its layer's width and opacity (design D6)
+            w, o = entry.style.width, entry.style.opacity
             if entry.kind == "vectors":
-                swatch = m.Line(m.LEFT * 0.2, m.RIGHT * 0.2, stroke_width=6)
+                swatch = m.Line(m.LEFT * 0.2 * k, m.RIGHT * 0.2 * k, stroke_width=6 * w)
                 swatch.set_color(m.color_gradient(list(style.MAGNITUDE_RAMP), 2))
+                swatch.set_stroke(opacity=o)
             elif entry.kind == "point":
-                swatch = m.Dot(radius=0.06, color=style.POINT_COLOR)
+                swatch = m.Dot(radius=0.06 * k, color=style.POINT_COLOR).set_opacity(o)
             else:
-                swatch = m.Line(m.LEFT * 0.2, m.RIGHT * 0.2, stroke_width=6,
-                                color=swatch_color[entry.kind])
-            rows.append(m.VGroup(swatch, text).arrange(m.RIGHT, buff=0.15))
+                swatch = m.Line(m.LEFT * 0.2 * k, m.RIGHT * 0.2 * k, stroke_width=6 * w,
+                                color=swatch_color[entry.kind]).set_stroke(opacity=o)
+            rows.append(m.VGroup(swatch, text).arrange(m.RIGHT, buff=0.15 * k))
         if not rows:
             return None
-        group = m.VGroup(*rows).arrange(m.DOWN, aligned_edge=m.LEFT, buff=0.12)
+        group = m.VGroup(*rows).arrange(m.DOWN, aligned_edge=m.LEFT, buff=0.12 * k)
         return group
 
     def _legend_text(self, parts):
         """``rich_text``, with long prose wrapped onto more lines (words only break at spaces)."""
         m = self.m
-        text = rich_text(parts, LEGEND_SIZE)
-        if text.width <= LEGEND_MAX_WIDTH or any(kind != "text" for kind, _ in parts):
+        size = LEGEND_SIZE * self.k
+        max_width = min(LEGEND_MAX_WIDTH * self.k, LEGEND_MAX_FRAME * m.config.frame_width)
+        text = rich_text(parts, size)
+        if text.width <= max_width or any(kind != "text" for kind, _ in parts):
             return text
         words = " ".join(content for _, content in parts).split()
         lines, current = [], []
         for word in words:
             trial = [*current, word]
-            if current and rich_text([("text", " ".join(trial))], LEGEND_SIZE).width \
-                    > LEGEND_MAX_WIDTH:
+            if current and rich_text([("text", " ".join(trial))], size).width > max_width:
                 lines.append(current)
                 trial = [word]
             current = trial
         lines.append(current)
-        rows = [rich_text([("text", " ".join(line))], LEGEND_SIZE) for line in lines]
-        return m.VGroup(*rows).arrange(m.DOWN, aligned_edge=m.LEFT, buff=0.08)
+        rows = [rich_text([("text", " ".join(line))], size) for line in lines]
+        return m.VGroup(*rows).arrange(m.DOWN, aligned_edge=m.LEFT, buff=0.08 * self.k)
 
-    def _fit(self, content, title, legend):
-        """Scale and move the 2D plot into the frame, clear of the title and the legend."""
+    # -- the plot around the title and legend (design D6) -----------------------------------------
+    def _rotation(self):
+        """The 3D camera's rotation, as Cairo's ThreeDCamera builds it from the view's angles."""
+        from manim.utils.space_ops import rotation_about_z, rotation_matrix
+
+        phi, theta = (np.radians(a) for a in self.c.camera)
+        return rotation_matrix(-phi, self.m.RIGHT) @ rotation_about_z(-theta - np.pi / 2)
+
+    def _project(self, points):
+        """Scene points → screen (frame) coordinates: unchanged in 2D; in 3D the projection of
+        Cairo's ThreeDCamera at its starting state (zoom 1, centred, plain perspective)."""
+        points = np.asarray(points, dtype=float).reshape(-1, 3)
+        if not self.three_d:
+            return points[:, :2]
+        q = points @ self._rotation().T
+        depth = np.minimum(q[:, 2], 0.99 * FOCAL_DISTANCE)      # never behind the camera
+        return q[:, :2] * (FOCAL_DISTANCE / (FOCAL_DISTANCE - depth))[:, None]
+
+    def _screen_box(self, geometry, labels):
+        """(left, right, bottom, top) on screen of ``geometry`` and ``labels`` (labels face the
+        camera, so their box is their size around their projected centre)."""
+        boxes = []
+        pts = [mob.get_all_points() for mob in geometry]
+        pts = [p for p in pts if len(p)]
+        if pts:
+            xy = self._project(np.vstack(pts))
+            boxes.append((*xy.min(axis=0), *xy.max(axis=0)))
+        for lab in labels:
+            x, y = self._project(lab.get_center())[0]
+            boxes.append((x - lab.width / 2, y - lab.height / 2, x + lab.width / 2,
+                          y + lab.height / 2))
+        if not boxes:
+            return None
+        b = np.array(boxes)
+        return b[:, 0].min(), b[:, 2].max(), b[:, 1].min(), b[:, 3].max()
+
+    @staticmethod
+    def _box_overlaps(box, mob, pad):
+        left, right, bottom, top = box
+        return not (right + pad < mob.get_left()[0] or mob.get_right()[0] + pad < left
+                    or top + pad < mob.get_bottom()[1] or mob.get_top()[1] + pad < bottom)
+
+    def _fit(self, geometry, boxed, labels, title, legend):
+        """Scale and move the plot into the frame, clear of the title and the legend.
+
+        ``geometry`` (lines, bodies, axes) is scaled about the origin and shifted; ``labels``
+        keep their size and only follow with their centres, so text stays at the view's text
+        size. The plot's box is ``boxed`` plus the labels: in 2D the whole plot; in 3D the axes,
+        bodies and labels (field lines may pass under the legend), and a 3D view is only changed
+        when that box overlaps the title or the legend.
+        """
         m = self.m
-        if not len(content):
+        box = self._screen_box(boxed, labels)
+        if box is None:
             return
         half_w, half_h = m.config.frame_width / 2, m.config.frame_height / 2
         left, right = -half_w + MARGIN, half_w - MARGIN
         bottom, top = -half_h + MARGIN, half_h - MARGIN
-        if legend is not None:
-            left = max(left, legend.get_right()[0] + 2 * MARGIN)
         if title is not None:
             top = min(top, title.get_bottom()[1] - MARGIN)
-        k = min(1.0, (right - left) / content.width, (top - bottom) / content.height)
-        if k < 1.0:
-            content.scale(k, about_point=m.ORIGIN)
-        shift = np.zeros(3)
-        for axis, lo, hi in ((0, left, right), (1, bottom, top)):
-            c_lo, c_hi = content.get_corner(m.DL)[axis], content.get_corner(m.UR)[axis]
-            if c_lo < lo:
-                shift[axis] = lo - c_lo
-            elif c_hi > hi:
-                shift[axis] = hi - c_hi
-        content.shift(shift)
+        if self.three_d and not any(o is not None and self._box_overlaps(box, o, MARGIN)
+                                    for o in (title, legend)):
+            return
+        self._fit_inside(geometry, boxed, labels, (left, right, bottom, top))
+        if legend is not None and self._box_overlaps(self._screen_box(boxed, labels), legend,
+                                                     2 * MARGIN):
+            # the legend is in the bottom right corner: use its left edge as the right border
+            self._fit_inside(geometry, boxed, labels,
+                             (left, legend.get_left()[0] - 2 * MARGIN, bottom, top))
+
+    def _fit_inside(self, geometry, boxed, labels, rect):
+        """Scale (labels excepted) and shift until the plot's box lies inside ``rect``. Labels do
+        not shrink and 3D has perspective, so this repeats until it holds."""
+        lo_x, hi_x, lo_y, hi_y = rect
+        to_scene = self._rotation().T if self.three_d else np.eye(3)
+        for _ in range(FIT_STEPS):
+            left, right, bottom, top = self._screen_box(boxed, labels)
+            k = min(1.0, (hi_x - lo_x) / (right - left), (hi_y - lo_y) / (top - bottom))
+            if k < 1 - 1e-6:
+                for mob in geometry:
+                    mob.scale(k, about_point=self.m.ORIGIN)
+                for lab in labels:
+                    anchor = getattr(lab, "fieldlab_anchor", None)
+                    if anchor is None:
+                        lab.move_to(lab.get_center() * k)
+                    else:       # names keep their place beside their body or arrow
+                        lab.shift(anchor * (k - 1))
+                        lab.fieldlab_anchor = anchor * k
+                continue
+            shift = np.zeros(3)
+            for axis, lo, hi, c_lo, c_hi in ((0, lo_x, hi_x, left, right),
+                                             (1, lo_y, hi_y, bottom, top)):
+                if c_lo < lo:
+                    shift[axis] = lo - c_lo
+                elif c_hi > hi:
+                    shift[axis] = hi - c_hi
+            if np.all(np.abs(shift) < 1e-4):
+                return
+            shift = to_scene @ shift          # a screen shift as a move in the scene
+            for mob in [*geometry, *labels]:
+                mob.shift(shift)
+            for lab in labels:
+                if getattr(lab, "fieldlab_anchor", None) is not None:
+                    lab.fieldlab_anchor = lab.fieldlab_anchor + shift
+
+    def _drop_crowded_values(self, layers, names):
+        """Leave out potential values that would overlap a name or a value already kept
+        (design D3). The smallest |V| come first: those are the outer lines, away from the
+        crowded rings around a charge, for positive and negative charges alike. In 3D the overlap
+        depends on the camera, so a value closer than its own width to a kept one goes."""
+        values = [lab for layer, (_, labs) in zip(self.c.layers, layers, strict=True)
+                  if layer.kind == "equipotentials" for lab in labs]
+        kept = []
+        for value in sorted(values, key=lambda v: abs(v.fieldlab_level)):
+            others = [*names, *kept]
+            if self.three_d:
+                crowded = any(np.linalg.norm(value.get_center() - o.get_center()) < value.width
+                              for o in others)
+            else:
+                crowded = any(self._overlaps(value, o) for o in others)
+            if not crowded:
+                kept.append(value)
+        keep = set(map(id, kept))
+        return [(group, [lab for lab in labs if id(lab) in keep]) if layer.kind ==
+                "equipotentials" else (group, labs)
+                for layer, (group, labs) in zip(self.c.layers, layers, strict=True)]
 
     @staticmethod
     def _overlaps(a, b, pad=0.08):
@@ -487,18 +679,26 @@ class _Builder:
             bodies.add(group)
             if label is not None:
                 body_labels.append(label)
-        layers = [self.layer(layer) for layer in self.c.layers]
+        looks = self.c.layer_styles or [None] * len(self.c.layers)
+        layers = [self.layer(layer, look)
+                  for layer, look in zip(self.c.layers, looks, strict=True)]
 
-        title = rich_text(self.c.title, TITLE_SIZE).to_edge(m.UP, buff=0.3) \
-            if self.c.title else None
+        title = rich_text(self.c.title, TITLE_SIZE * self.k) if self.c.title else None
+        if title is not None:
+            # a large text size must not push the title out of the frame
+            if title.width > m.config.frame_width - 2 * OVERLAY_EDGE:
+                title.scale_to_fit_width(m.config.frame_width - 2 * OVERLAY_EDGE)
+            title.to_edge(m.UP, buff=OVERLAY_EDGE)
         legend = self.legend()
         if legend is not None:
-            legend.to_corner(m.UL, buff=0.3)
-            if title is not None and legend.get_top()[1] > title.get_bottom()[1] - 0.1:
-                legend.shift(m.DOWN * (legend.get_top()[1] - title.get_bottom()[1] + 0.15))
+            room = m.config.frame_height - 2 * OVERLAY_EDGE - MARGIN
+            if title is not None:
+                room -= title.height + OVERLAY_EDGE
+            if legend.height > room:
+                legend.scale_to_fit_height(room)
+            legend.to_corner(m.DR, buff=OVERLAY_EDGE)
         overlay = [o for o in (title, legend) if o is not None]
 
-        name_labels = body_labels + [lab for _, labs in layers for lab in labs]
         # the parts, for tests and for the window (which looks up the overlay and labels)
         for mob in (*axis_labels, *ticks, *body_labels, *overlay,
                     *(lab for _, labs in layers for lab in labs)):
@@ -506,27 +706,51 @@ class _Builder:
         scene.fieldlab_parts = {"axes": axes, "axis_labels": axis_labels, "bodies": bodies,
                                 "body_labels": body_labels, "layers": layers,
                                 "title": title, "legend": legend}
+        # names: sources, points and forces (values on equipotentials are not names)
+        names = body_labels + [lab for layer, (_, labs) in zip(self.c.layers, layers, strict=True)
+                               if layer.kind in ("forces", "point") for lab in labs]
+        geometry = [axes, bodies, *(g for g, _ in layers)]
+        plot_labels = [*axis_labels, *ticks, *body_labels, *(lab for _, labs in layers
+                                                             for lab in labs)]
+        self._fit(geometry, geometry if not self.three_d else [axes, bodies], plot_labels,
+                  title, legend)
+        layers = self._drop_crowded_values(layers, names)
+        name_labels = body_labels + [lab for _, labs in layers for lab in labs]
         if not self.three_d:
-            self._fit(m.VGroup(axes, *axis_labels, *ticks, bodies, *body_labels,
-                               *(m.VGroup(g, *labs) for g, labs in layers)), title, legend)
             # tick values are the least important text: drop those under a name or value
             ticks = [t for t in ticks if not any(self._overlaps(t, lab) for lab in name_labels)]
         else:
             # in 3D the overlap depends on the camera: drop ticks right next to a name
             ticks = [t for t in ticks if not any(
-                np.linalg.norm(t.get_center() - lab.get_center()) < TICK_CLEARANCE_3D
+                np.linalg.norm(t.get_center() - lab.get_center()) < TICK_CLEARANCE_3D * self.k
                 for lab in name_labels)]
         scene.fieldlab_parts["ticks"] = ticks
+        scene.fieldlab_parts["layers"] = layers
+        scene.fieldlab_parts["values"] = [lab for layer, (_, labs) in zip(self.c.layers, layers,
+                                                                          strict=True)
+                                          if layer.kind == "equipotentials" for lab in labs]
+        # names on top of every line, arrow and surface (design D2): Cairo draws by z_index,
+        # OpenGL in scene order, so there they are moved to the end after each layer
+        scene.fieldlab_parts["names"] = names
+        points = [group for group in bodies if group.fieldlab_point]
+        scene.fieldlab_parts["points"] = points
+        if not self.opengl:
+            for point in points:
+                point.set_z_index(POINT_Z_INDEX)
+            for name in names:
+                name.set_z_index(NAME_Z_INDEX)
 
         scene.add(axes)
         self._fix_orientation(*axis_labels, *ticks)
         scene.add(*axis_labels, *ticks)
         self._fix_orientation(*body_labels)
         if animate:
-            scene.play(m.FadeIn(bodies), *(m.FadeIn(lab) for lab in body_labels),
-                       run_time=LAYER_SECONDS)
+            # each body is its own mobject in the scene, so OpenGL can move point charges to
+            # the front without drawing them twice
+            scene.play(*(m.FadeIn(body) for body in bodies),
+                       *(m.FadeIn(lab) for lab in body_labels), run_time=LAYER_SECONDS)
         else:
-            scene.add(bodies, *body_labels)
+            scene.add(*bodies, *body_labels)
 
         self._fix_in_frame(*overlay)
 
@@ -539,6 +763,9 @@ class _Builder:
                     scene.play(*anims, run_time=LAYER_SECONDS)
             else:
                 scene.add(group, *labels)
+            if self.opengl:
+                shown = set(map(id, scene.mobjects))
+                scene.bring_to_front(*(mob for mob in (*points, *names) if id(mob) in shown))
 
         if animate:
             if overlay:

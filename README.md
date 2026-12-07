@@ -61,6 +61,41 @@ import fieldlab
 fieldlab.settings.alphabet = "latin"
 ```
 
+**Text size.** The names of charges and forces are drawn largest, potential values and axis ticks
+smallest, so the important things are read first. `s.view(text_size="large")` makes all text
+1.25 times larger (for a projector), and `"small"` makes it 0.8 times as large; `"medium"` is the
+default. A number from 0.5 to 3 is a factor, so `text_size=2` doubles every text. To set it for
+every view a program creates:
+
+```python
+import fieldlab
+
+fieldlab.settings.text_size = "large"
+```
+
+In the window's prompt (below), `view.text_size = "large"` followed by `refresh()` redraws the
+window with larger text.
+
+**Line width and opacity.** Each layer takes `width=` and `opacity=`, so the field can stay quiet
+while the force stands out:
+
+```python
+    view = s.view()
+    view.field_lines(width="thin", opacity=0.5)
+    view.forces(on=q3, width="thick")
+    view.show()
+```
+
+`width` is `"thin"`, `"normal"` (the default) or `"thick"`, which draw lines and arrows 0.6, 1 and
+1.6 times as wide, or a number from 0.25 to 4. `opacity` is a number greater than 0 and at most 1
+(solid). Field lines and equipotentials are drawn at 0.7 by default, so the charges and forces
+stand out; `view.field_lines(opacity=1)` draws them solid. The other layers are solid by default.
+A layer's labels (potential values, force labels) take its opacity, and
+its legend swatch shows its width and opacity. `view.point(...)` takes `opacity=` only.
+`field_vectors`, `field_lines`, `equipotentials` and `forces` take both. Calling a layer method again
+adds a second layer rather than changing the first, so `view.field_lines(width="thick")` after
+`view.field_lines()` draws the lines twice.
+
 ## Interactive window
 
 `view.window()` opens the view in a window that you can turn and zoom with the mouse, like

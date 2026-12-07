@@ -84,3 +84,34 @@ def test_axes_labels_keep_latin_symbols_and_unit():
 def test_legend_off():
     s, _ = problem_4()
     assert s.view(legend=False).compute().legend == []
+
+
+def test_text_size_argument_setting_and_setter(monkeypatch):
+    s, _ = problem_4()
+    assert s.view().text_size == 1.0 and s.view().compute().text_scale == 1.0
+    monkeypatch.setattr(settings, "text_size", "small")
+    assert s.view().text_size == 0.8
+    assert s.view(text_size="large").text_size == 1.25            # the argument wins
+    assert s.view(text_size=2).compute().text_scale == 2.0
+    view = s.view()
+    view.text_size = "large"
+    assert view.text_size == 1.25 and view.compute().text_scale == 1.25
+    view.text_size = 0.5
+    assert view.compute().text_scale == 0.5
+
+
+@pytest.mark.parametrize("wrong", ["huge", 10, True, 0])
+def test_wrong_text_size(wrong):
+    s, _ = problem_4()
+    with pytest.raises(InvalidInputError, match=r'"small", "medium", "large".*0\.5 to 3'):
+        s.view(text_size=wrong)
+    view = s.view()
+    with pytest.raises(InvalidInputError, match=r"0\.5 to 3"):
+        view.text_size = wrong
+    assert view.text_size == 1.0                                   # unchanged
+
+
+def test_text_size_is_documented():
+    from fieldlab.viz.view import View
+
+    assert "text_size" in View.__doc__ and "text_size" in System.view.__doc__

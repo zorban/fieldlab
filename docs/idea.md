@@ -316,6 +316,7 @@ No open questions remain at the idea stage.
 | **1. Physics core** | Point, segment, infinite line, ring, disc and strip sources; `System.E`, `V`, `force_on`; numeric and formula results; tests against closed forms |
 | **2. First visuals** | `System.view()`: charges, field vectors, field lines, equipotentials, forces, preview and render |
 | **2b. Interactive window** | `view.window()`: the view in a window turned and zoomed with the mouse, with an IPython prompt next to it in a terminal and `refresh()` |
+| **2c. Default look, sizes and opacity** | A clearer default look (names and forces first, a quiet field, legend at the bottom right), `text_size` for all text, and `width=` and `opacity=` for each layer |
 | **3. First gallery** | 5 examples from chapters 1–2, tested against the book's answers. **First version students can try** |
 | **4. Gauss and conductors** | Volume charges, metal spheres and shells, grounded plane with images; `gauss` and `images` animations |
 | **5. Capacitors and dielectrics** | Capacitor assemblies, dielectric layers, `D`/`P`/bound charge; `boundary` animation |
