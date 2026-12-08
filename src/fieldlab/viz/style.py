@@ -116,7 +116,14 @@ FADE_LENGTH = 0.15
 FADE_PIECES = 6
 PROJECTION_OPACITY = 0.35
 FORCE_LENGTH = 0.25
-EXPLICIT_CELL = 0.10
+# Arrows at given points (field_vectors(at=...)): the strongest is POINT_ARROW_LENGTH long; the
+# others shrink with log10 of their ratio to it, down to POINT_ARROW_MIN_RATIO of that length at
+# POINT_ARROW_DECADES decades weaker; their heads stay those of a POINT_ARROW_TIP_LENGTH arrow.
+POINT_ARROW_LENGTH = 0.15
+POINT_ARROW_MIN_RATIO = 0.25  # a fraction of POINT_ARROW_LENGTH
+POINT_ARROW_DECADES = 1.0     # a ratio of |E|, in powers of ten
+POINT_ARROW_TIP_LENGTH = 0.08
+AXIS_ARROW_GAP = 0.05  # an axis ends at least this far beyond the tip of an arrow at a point
 MIN_DISTANCE = 0.01  # d_min: nothing field-dependent is drawn closer to a body than this
 
 TEXT_FONT = "sans-serif"

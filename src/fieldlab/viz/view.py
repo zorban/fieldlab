@@ -155,6 +155,22 @@ class LayerStyle:
 
 
 # -- computed view --------------------------------------------------------------------------------
+def _reach_past_point_arrows(axes, layers, region):
+    """Axes whose end lies AXIS_ARROW_GAP beyond the tips of the arrows at given points, where
+    a tip would otherwise reach the end or past it (longer-point-arrows D6). Ticks stay."""
+    tips = [layer.starts + layer.directions * layer.lengths[:, None] for layer in layers
+            if layer.kind == "vectors" and layer.tip_length is not None and len(layer.starts)]
+    if not tips:
+        return axes
+    tips = np.vstack(tips)
+    gap = style.AXIS_ARROW_GAP * region.size
+    for axis in axes:
+        reach = float(tips[:, axis.index].max()) + gap
+        if reach > axis.hi:
+            axis.hi = reach
+    return axes
+
+
 @dataclass
 class Axis:
     """One drawn axis: its index (0, 1, 2), range in metres, ticks (metres) and tick labels."""
@@ -334,7 +350,8 @@ class View:
             legend += [LegendEntry(e.parts, e.kind, look) for e in entries]
         unit = choose_unit(region.size)
         return ComputedView(
-            region=region, plane=self.plane, unit=unit, axes=self._axes(region, unit),
+            region=region, plane=self.plane, unit=unit,
+            axes=_reach_past_point_arrows(self._axes(region, unit), layers, region),
             bodies=bodies, layers=layers, title=self._title_parts(unit),
             legend=legend if self.legend else [], labels=self.labels, camera=self._camera,
             alphabet=self.alphabet, text_scale=self._text_scale, layer_styles=styles,
@@ -399,7 +416,9 @@ class View:
                       opacity=1.0) -> View:
         """Arrows of the electric field E: on a grid that fills the region (``density`` arrows
         per axis), or at the given points ``at=[(x, y, z), ...]``. Length and colour show |E|
-        (log scale). Grid points on or very near a body are left out. ``width`` and ``opacity``
+        (log scale). At given points the strongest arrow is the longest, the others are measured
+        against it, and an axis is drawn longer if an arrow reaches its end. Grid points on or
+        very near a body are left out. ``width`` and ``opacity``
         set the layer's look (see :meth:`field_lines`)."""
         look = _layer_style(width, opacity)
         pts = None

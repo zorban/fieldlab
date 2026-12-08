@@ -1,8 +1,9 @@
-"""Field-vector arrows on a grid or at given points (design D5).
+"""Field-vector arrows on a grid or at given points (design D5; longer-point-arrows D1, D2).
 
-Arrow length grows linearly with log|E| between the layer's 5th and 95th percentiles, limited to
-[L_min, L_max]; the same normalised value picks the colour. In a cross-section only the in-plane
-part of E is drawn.
+On a grid, arrow length grows linearly with log|E| between the layer's 5th and 95th percentiles,
+limited to [L_min, L_max]. At given points, the strongest arrow has the full length and the others
+are measured against it (``ratio_scale``). In both, the same normalised value picks the colour.
+In a cross-section only the in-plane part of E is drawn.
 """
 
 from __future__ import annotations
@@ -25,6 +26,7 @@ class VectorsLayer:
     strength: np.ndarray      # (N,) |E| drawn (in-plane part in a cross-section) [V/m]
     t: np.ndarray             # (N,) normalised log strength in [0, 1] (length and colour)
     out_of_plane: float = 0.0  # largest |E_normal|/|E| (cross-sections)
+    tip_length: float | None = None  # [m] arrows' heads are those of an arrow this long (at=)
     kind: str = "vectors"
 
 
@@ -56,6 +58,16 @@ def log_scale(mag: np.ndarray, l_min: float, l_max: float) -> tuple[np.ndarray, 
     return l_min + (l_max - l_min) * t, t
 
 
+def ratio_scale(mag: np.ndarray, l_max: float) -> tuple[np.ndarray, np.ndarray]:
+    """Lengths and normalised values for arrows at given points: the strongest gets ``l_max`` and
+    t = 1; the others drop linearly with log10(|E|max / |E|), to POINT_ARROW_MIN_RATIO · l_max
+    and t = 0 at POINT_ARROW_DECADES decades weaker, and stay there."""
+    ratio_decades = np.log10(mag.max() / mag)
+    t = 1.0 - np.clip(ratio_decades / style.POINT_ARROW_DECADES, 0.0, 1.0)
+    k = style.POINT_ARROW_MIN_RATIO
+    return l_max * (k + (1.0 - k) * t), t
+
+
 def field_vectors(sampler, region, *, density: int | None = None, at=None, exact_E=None,
                   plane=None) -> VectorsLayer:
     """Arrows of E: on a grid (``at=None``), or at the given points with ``exact_E`` (a function
@@ -67,7 +79,6 @@ def field_vectors(sampler, region, *, density: int | None = None, at=None, exact
         E = sampler.E(P)
     else:
         P = np.asarray(at, dtype=float)
-        cell = style.EXPLICIT_CELL * region.size
         E = exact_E(P)
     out_of_plane = 0.0
     if plane is not None and len(P):
@@ -82,5 +93,10 @@ def field_vectors(sampler, region, *, density: int | None = None, at=None, exact
     if not len(P):
         empty = np.zeros((0, 3))
         return VectorsLayer(empty, empty, np.zeros(0), np.zeros(0), np.zeros(0), out_of_plane)
-    lengths, t = log_scale(mag, 0.25 * cell, 0.8 * cell)
-    return VectorsLayer(P, E / mag[:, None], lengths, mag, t, out_of_plane)
+    if at is None:
+        lengths, t = log_scale(mag, 0.25 * cell, 0.8 * cell)
+        tip_length = None
+    else:
+        lengths, t = ratio_scale(mag, style.POINT_ARROW_LENGTH * region.size)
+        tip_length = style.POINT_ARROW_TIP_LENGTH * region.size
+    return VectorsLayer(P, E / mag[:, None], lengths, mag, t, out_of_plane, tip_length)

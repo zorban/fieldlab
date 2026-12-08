@@ -142,6 +142,7 @@ def build_scene_class(view):
             computed = view.compute()
             self.fieldlab_view = computed
             builder = _Builder(m, computed, self, three_d)
+            self.fieldlab_builder = builder     # for tests: its screen projection
             builder.build(animate=type(self).animate_layers)
 
     FieldLabScene.__name__ = "FieldLabScene"
@@ -414,8 +415,10 @@ class _Builder:
         if layer.kind == "vectors":
             for p, d, length, t in zip(layer.starts, layer.directions, layer.lengths, layer.t,
                                        strict=True):
+                # arrows at given points keep the heads of shorter arrows (tip_length)
+                head = length if layer.tip_length is None else min(length, layer.tip_length)
                 a = self._arrow(p, d * length, style.magnitude_color(t), WIDTHS["vectors"] * w,
-                                o, tip=0.35 * self.map.length(length) * w)
+                                o, tip=0.35 * self.map.length(head) * w)
                 if a is not None:
                     group.add(a)
         elif layer.kind == "lines":
@@ -470,10 +473,65 @@ class _Builder:
             opacity = o * (style.PROJECTION_OPACITY if layer.faded else 1.0)
             group.add(m.Dot(self.map.one(layer.position), radius=0.05,
                             color=style.POINT_COLOR).set_opacity(opacity))
-            off = np.array([0.04, 0.04, 0.0]) * self.c.region.size
-            labels.append(self._label(layer.name_tex, layer.position + off, opacity=opacity,
-                                      away_from=self.map.one(layer.position)))
+            labels.append(self._point_label(layer, opacity))
         return group, labels
+
+    #: label offsets around a marked point, in the order tried (today's first), as signs along
+    #: the two axes of the picture's plane (x and y in 3D)
+    POINT_LABEL_SIGNS = ((1, 1), (-1, 1), (1, -1), (-1, -1))
+
+    def _point_label(self, layer, opacity):
+        """A point's label beside its dot; when a field-vector arrow starts at the point, on the
+        side of the dot away from the arrow as the picture shows it (longer-point-arrows D3)."""
+        P = np.asarray(layer.position, dtype=float)
+        i, j = (0, 1) if self.c.plane is None else self.c.plane.in_plane
+        anchor = self.map.one(P)
+        arrows = self._arrows_at(P)
+        best, best_distance = None, -1.0
+        for si, sj in self.POINT_LABEL_SIGNS:
+            off = np.zeros(3)
+            off[i], off[j] = si * 0.04 * self.c.region.size, sj * 0.04 * self.c.region.size
+            label = self._label(layer.name_tex, P + off, opacity=opacity, away_from=anchor)
+            if not arrows:
+                return label
+            distance = min(self._label_to_segment(label, a, b) for a, b in arrows)
+            if distance > 0:
+                return label
+            if distance > best_distance:
+                best, best_distance = label, distance
+        return best
+
+    def _arrows_at(self, P):
+        """Screen segments (tail, tip) of the view's field-vector arrows whose tail is at ``P``."""
+        tol = 1e-9 * self.c.region.size
+        segments = []
+        for layer in self.c.layers:
+            if layer.kind != "vectors":
+                continue
+            for start, d, length in zip(layer.starts, layer.directions, layer.lengths,
+                                        strict=True):
+                if np.linalg.norm(start - P) <= tol:
+                    ends = self._project([self.map.one(start), self.map.one(start + d * length)])
+                    segments.append((ends[0], ends[1]))
+        return segments
+
+    #: how far (scene units) a label's box must stay from an arrow at its point
+    LABEL_ARROW_PAD = 0.08
+
+    def _label_to_segment(self, label, a, b):
+        """Distance on screen from the segment ``a``–``b`` to ``label``'s box grown by
+        LABEL_ARROW_PAD: positive when clear of it, otherwise minus the depth of the overlap
+        (measured from the box's centre, so the least-covered candidate wins)."""
+        c = self._project(label.get_center())[0]
+        half = np.array([label.width, label.height]) / 2 + self.LABEL_ARROW_PAD
+        ts = np.linspace(0.0, 1.0, 64)[:, None]
+        pts = a + (b - a) * ts
+        # distance from each segment point to the box (0 inside), per axis
+        outside = np.maximum(np.abs(pts - c) - half, 0.0)
+        gap = np.linalg.norm(outside, axis=1).min()
+        if gap > 0:
+            return float(gap)
+        return -float((half - np.abs(pts - c)).clip(min=0).min(axis=1).max())
 
     def legend(self):
         m = self.m

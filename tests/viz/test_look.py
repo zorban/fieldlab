@@ -283,3 +283,90 @@ def test_removed_field_lines_leave_the_legend(tmp_path):
         assert len(scene.fieldlab_parts["legend"]) == 2
 
     build(view, tmp_path, check)
+
+
+# -- arrows at given points (longer-point-arrows D2, D3) -------------------------------------------
+
+def one_charge_and_m(**options):
+    """A charge at the origin and M where E points up and to the right (as in a cross-section)."""
+    s = System("air")
+    s.add(PointCharge(1 * uC, (0, 0, 0), name="Q"))
+    M = (2 * D, 2 * D, 0)
+    return s.view(**options).point(M, "M").field_vectors(at=[M]), M
+
+
+def test_arrow_at_a_point_keeps_a_short_arrows_head(tmp_path):
+    view, _ = one_charge_and_m(cross_section="z=0")
+
+    def check(scene):
+        layer, group, _ = _layer(scene, "vectors")
+        region = scene.fieldlab_view.region
+        arrow, = group
+        scale = region.scale
+        assert layer.lengths[0] == pytest.approx(0.15 * region.size)
+        # the head of an 8% arrow, not 35% of this one
+        assert arrow.get_tip().length == pytest.approx(0.35 * 0.08 * region.size * scale, rel=1e-3)
+        assert arrow.get_tip().length < 0.35 * layer.lengths[0] * scale * 0.6
+
+    build(view, tmp_path, check)
+
+
+def _label_and_arrow_on_screen(scene):
+    """The point's label box and the arrow's tail and tip, projected as the picture shows them."""
+    builder = scene.fieldlab_builder
+    _, _, (label,) = _layer(scene, "point")
+    _, (arrow,), _ = _layer(scene, "vectors")
+    tail, tip = builder._project([arrow.get_start(), arrow.get_end()])
+    centre = builder._project(label.get_center())[0]
+    half = np.array([label.width, label.height]) / 2
+    return centre, half, tail, tip
+
+
+def _segment_touches_box(centre, half, tail, tip):
+    pts = tail + (tip - tail) * np.linspace(0, 1, 200)[:, None]
+    return bool(np.any(np.all(np.abs(pts - centre) <= half, axis=1)))
+
+
+def _view_009():
+    from tests.test_gallery import load
+
+    ex = load("zadatak_009")
+    return ex.make_view(ex.make_system())
+
+
+@pytest.mark.parametrize("which", ["009", "3d", "section"])
+def test_point_label_is_clear_of_the_arrow_at_the_point(tmp_path, which):
+    if which == "009":
+        view = _view_009()
+    elif which == "3d":
+        view, _ = one_charge_and_m()          # E along today's label offset (+x, +y)
+    else:
+        view, _ = one_charge_and_m(cross_section="z=0")
+
+    def check(scene):
+        centre, half, tail, tip = _label_and_arrow_on_screen(scene)
+        assert np.linalg.norm(tip - tail) > 0.5          # a long arrow, so the test means something
+        assert not _segment_touches_box(centre, half, tail, tip)
+        return centre - tail
+
+    offset = build(view, tmp_path, check)
+    if which == "section":
+        # E points up and to the right here, so the label left today's place (up and right)
+        assert not (offset[0] > 0 and offset[1] > 0)
+
+
+def test_point_label_without_an_arrow_stays_where_it_was(tmp_path):
+    s = System("air")
+    s.add(PointCharge(1 * uC, (0, 0, 0), name="Q"))
+    M = (2 * D, 2 * D, 0)
+    view = s.view(cross_section="z=0").point(M, "M").field_vectors(at=[(-2 * D, 0, 0)])
+
+    def check(scene):
+        builder = scene.fieldlab_builder
+        _, _, (label,) = _layer(scene, "point")
+        dot = scene.fieldlab_parts["layers"][0][0][0]
+        return builder._project(label.get_center())[0] - builder._project(dot.get_center())[0]
+
+    offset = build(view, tmp_path, check)
+    assert offset[0] > 0 and offset[1] > 0          # up and to the right, as before
+    assert offset[0] == pytest.approx(offset[1], rel=0.05)

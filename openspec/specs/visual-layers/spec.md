@@ -68,6 +68,16 @@ visible. Arrow colours SHALL also show `|E|`, and the legend SHALL say that leng
 field strength. Grid points that lie on or very near a body SHALL be left out without an error. A point
 given in `at=` that lies on a body SHALL raise the same error as `System.E` does there.
 
+Arrows at given points SHALL be sized for being the subject of the picture rather than one cell of
+a grid. The strongest arrow of an `at=` layer, and a single arrow alone, SHALL be 15% of the
+region's largest side long. Every other arrow of the layer SHALL be measured against the strongest:
+its length SHALL drop linearly with the logarithm of the ratio of the strongest `|E|` to its own,
+reaching a quarter of the longest length when the ratio is 10, and SHALL stay at that quarter for
+larger ratios. Its colour SHALL follow the same scale, so that two arrows of nearly equal strength
+have nearly equal lengths and colours. The arrowhead of an arrow at a given point SHALL be no
+larger than that of an arrow 8% of the region's largest side long (the longest arrow at a given
+point before this change), so that a longer arrow gets a longer shaft rather than a bigger head.
+
 #### Scenario: Direction of arrows
 - **WHEN** field vectors are drawn for book problem 4
 - **THEN** every arrow's direction agrees with the direction of `System.E` at its point within 1°
@@ -83,7 +93,23 @@ given in `at=` that lies on a body SHALL raise the same error as `System.E` does
 
 #### Scenario: Arrow at a named point
 - **WHEN** a user calls `view.field_vectors(at=[(0, a, 0)])`
-- **THEN** exactly one arrow is drawn, at `(0, a, 0)`
+- **THEN** exactly one arrow is drawn, at `(0, a, 0)`, and its length is 15% of the region's largest
+  side
+
+#### Scenario: Arrows at points of similar strength
+- **WHEN** a user draws `view.field_vectors(at=[O, M])` for book problem 28, where `|E|` at `M` is
+  1.52 times weaker than at `O`
+- **THEN** the arrow at `O` is 15% of the region's largest side long, and the arrow at `M` is
+  between 85% and 88% of that length
+
+#### Scenario: A much weaker point
+- **WHEN** an `at=` layer has two points whose `|E|` differ by a factor of 100
+- **THEN** the weaker arrow is a quarter of the stronger arrow's length
+
+#### Scenario: Grid arrows unchanged
+- **WHEN** a view draws `view.field_vectors()` without `at=`
+- **THEN** its arrows have the same lengths and colours as before this change, and the Cairo
+  baseline is unchanged
 
 ### Requirement: Field lines
 `view.field_lines()` SHALL draw field lines that start at the positively charged bodies and follow
@@ -180,11 +206,18 @@ on an infinite body, or on a source that is not in the system, SHALL raise the s
 `view.point(at, name)` SHALL draw a small dot at `at` with the label `name`, for example `A`. A name
 that ends in digits SHALL be shown with the digits as subscripts. A point outside the region SHALL raise
 an error that names the point and the region. In a cross-section, a point that is not in the plane
-SHALL be drawn faded at its projection.
+SHALL be drawn faded at its projection. When a field-vector arrow of the same view starts at the
+point, the label SHALL be placed on the side of the dot away from that arrow, as the picture shows
+it, so that the arrow does not cover the label.
 
 #### Scenario: Point A
 - **WHEN** a user calls `view.point((a, 0, 0), "A")`
 - **THEN** a dot labelled `A` is drawn at `(a, 0, 0)`
+
+#### Scenario: Label clear of the arrow at the point
+- **WHEN** a view has `view.point(M, "M")` and `view.field_vectors(at=[M])`, in a 3D view or in a
+  cross-section
+- **THEN** in the rendered picture the label `M` does not overlap the arrow that starts at `M`
 
 ### Requirement: Cross-section shows the in-plane field
 In a cross-section, field vectors and field lines SHALL show the part of `E` that lies in the plane.

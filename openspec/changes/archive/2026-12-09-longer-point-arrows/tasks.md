@@ -1,0 +1,26 @@
+# Tasks
+
+## 1. Length and colour of arrows at given points
+
+- [x] 1.1 In `src/fieldlab/viz/style.py`, replace `EXPLICIT_CELL` with `POINT_ARROW_LENGTH = 0.15`, `POINT_ARROW_MIN_RATIO = 0.25`, `POINT_ARROW_DECADES = 1.0` and `POINT_ARROW_TIP_LENGTH = 0.08`, each with a short comment (D4). In `src/fieldlab/viz/geometry/vectors.py`, add `ratio_scale(mag, l_max)` (D1), use it for `at=` layers, add `tip_length` to `VectorsLayer` (`None` for a grid, `0.08 * region.size` for `at=`, D2), and update the module docstring. Verify with new tests in `tests/viz_geometry/test_vectors.py`: a single point gives 15% of the region and `t = 1`; two points with ratio 1.52 give 15% and 85–88%; a ratio of 100 gives a quarter; points at 1000, 100 and 10 V/m with a fourth at 10 000 V/m step equally where not clipped; `tip_length` is `None` for a grid and 8% for `at=`; a fixed grid layer has the same lengths and `t` as before (compare against values computed with today's `log_scale`). Also check that `grep -rn EXPLICIT_CELL src tests` finds nothing
+- [x] 1.2 In `Scene.layer` (`src/fieldlab/viz/scene.py`), compute the vectors' tip from `min(length, tip_length)` when `tip_length` is set (D2). Verify with a `viz` test that an `at=` arrow 15% long has the same tip length as an 8% arrow had, and that `tests/viz/test_cairo_unchanged.py` still passes with `tests/viz/cairo_baseline.json` unchanged
+
+## 2. A point's label clear of the arrow at the point
+
+- [x] 2.1 In the `"point"` branch of `Scene.layer`, find vectors arrows of the same view whose tail is at the point, and if there are any, choose the label offset among the four candidates by the screen test in D3; leave the label where it is today otherwise. Verify with a new `viz` test (in `tests/viz/test_look.py`): for the 009 view (3D) and for a cross-section with `point(M, "M")` and `field_vectors(at=[M])` where `E` at `M` points up and to the right, the label's screen box does not touch the projected arrow; a view with `point` and no arrow at it keeps today's label position; and the Cairo baseline test still passes
+
+- [x] 2.2 In `View.compute` (`src/fieldlab/viz/view.py`), make an axis longer when an arrow at a given point reaches within `AXIS_ARROW_GAP` (0.05 of the region's largest side, in `style.py`) of its end or past it (D6). Verify with tests in `tests/viz/test_view_api.py`: in 019's cross-section the x axis's `hi` is at least the arrow's tip plus the gap, and its ticks are unchanged; a view with only grid arrows, or with an `at=` arrow well inside the region, has the axes it had before; in 3D (028) the z axis reaches past M's arrow; and the Cairo baseline test still passes
+
+## 3. Gallery pictures
+
+- [x] 3.1 Run `scripts/gallery_images.py` to make `examples/slike/zadatak_009.png`, `zadatak_019.png` and `zadatak_028.png` again; verify by looking at each picture that the arrow at each asked-for point is clearly visible, that the arrows in 028 look nearly equal, that no arrow covers a point's label or an axis label and none leaves the frame, and that 004 and 027 are unchanged (`git status` shows no change to them). If an arrow leaves the frame, or an arrow still covers an axis label after 2.2, record it here and stop to ask the user
+  - Result: the first render at 15% showed the arrow at P in 019 covering the "x" of `x [cm]`; at 12% it still touched it. The user chose to extend the axes (task 2.2, design D6, spec "Axes and units"), and `POINT_ARROW_LENGTH` stays 0.15. After 2.2: 009's arrow at M is 15% and yellow, 019's x axis ends beyond the arrow at P with its label clear, 028's arrows at O (15%, yellow) and M (13%, green) read as nearly equal, O's label moved to the left of its dot, and the z axis reaches past M's arrow. No arrow leaves the frame. 004 and 027 are unchanged. Left for later: in 3D an arrowhead is a flat triangle, so where the camera sees it edge-on (M in 009, O in 028 along the y axis) it looks like a thin spike. This was so before, and the longer arrows make it more noticeable.
+- [x] 3.2 Check that `examples/README.md` and `docs/idea.md` still describe the arrows correctly (field strength shown by length and colour, log-scaled) and that `tests/test_gallery.py` and `tests/viz/test_gallery_views.py` pass; verify with pytest
+  - Result: both still hold (README line 27 and 56, `docs/idea.md` roadmap table); 23 gallery tests pass. The `View.field_vectors` docstring gained a sentence on arrows at given points and the axes.
+
+## 4. Integration
+
+- [x] 4.1 Run `uv run pytest`, `uv run pytest -m slow`, `uv run ruff check` and `openspec validate longer-point-arrows --strict`; verify that all pass and that `tests/viz/cairo_baseline.json` is unchanged
+  - Result: 851 tests pass (834 before, plus 17 new), the 10 slow tests pass, ruff is clean, the change validates with `--strict`, and the Cairo baseline is unchanged.
+- [x] 4.2 Ask the user to run `examples/zadatak_009.py` and `zadatak_028.py` (from fieldlab or the elektrostatika environment after upgrading) and look at the arrows in the window; verify by the user's confirmation, and fix or record anything they report before archiving
+  - Result: the user ran the examples from fieldlab and confirmed that they work, then asked to archive, commit and push.

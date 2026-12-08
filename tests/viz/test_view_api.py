@@ -115,3 +115,56 @@ def test_text_size_is_documented():
     from fieldlab.viz.view import View
 
     assert "text_size" in View.__doc__ and "text_size" in System.view.__doc__
+
+
+# -- axes reach past arrows at given points (longer-point-arrows D6) -------------------------------
+
+def _gallery_view(name):
+    from tests.test_gallery import load
+
+    ex = load(name)
+    return ex.make_view(ex.make_system())
+
+
+def _tips(computed):
+    (layer,) = [la for la in computed.layers if la.kind == "vectors"]
+    return layer.starts + layer.directions * layer.lengths[:, None]
+
+
+def _axis(computed, index):
+    return next(a for a in computed.axes if a.index == index)
+
+
+def test_axis_reaches_past_an_arrow_along_it_problem_19():
+    import numpy as np
+
+    from fieldlab.viz import style
+
+    view = _gallery_view("zadatak_019")
+    with_arrow = view.compute()
+    view.remove("field_vectors")
+    without = view.compute()
+    gap = style.AXIS_ARROW_GAP * with_arrow.region.size
+    x = _axis(with_arrow, 0)
+    assert x.hi >= _tips(with_arrow)[:, 0].max() + gap - 1e-12
+    assert x.hi > _axis(without, 0).hi
+    assert np.array_equal(x.ticks, _axis(without, 0).ticks)
+    assert x.tick_labels == _axis(without, 0).tick_labels
+    assert _axis(with_arrow, 1).hi == _axis(without, 1).hi      # y: the arrow is far from its end
+
+
+def test_z_axis_reaches_past_the_arrow_at_m_problem_28():
+    from fieldlab.viz import style
+
+    computed = _gallery_view("zadatak_028").compute()
+    gap = style.AXIS_ARROW_GAP * computed.region.size
+    assert _axis(computed, 2).hi >= _tips(computed)[:, 2].max() + gap - 1e-12
+    assert _axis(computed, 2).hi > computed.region.hi[2]
+
+
+@pytest.mark.parametrize("at", [None, [(0, 0.5 * A, 0)]], ids=["grid", "inside"])
+def test_axes_unchanged_without_arrows_near_their_ends(at):
+    s, _ = problem_4()
+    plain = s.view().compute()
+    computed = s.view().field_vectors(at=at).compute()
+    assert [(a.lo, a.hi) for a in computed.axes] == [(a.lo, a.hi) for a in plain.axes]
