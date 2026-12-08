@@ -21,6 +21,14 @@ q3 = s.add(PointCharge(-50 * pC, at=(0, 2 * a, 0), name="Q3"))
 print(s.force_on(q3))            # F = (0, -8.04e-11, 0) N
 ```
 
+## Examples
+
+[`examples/`](examples/README.md) has problems from the course's problem book rebuilt with
+FieldLab, one short script each, explained in Serbian Latin: point charges (problems 4 and 9), a
+charged rod (19), a ring (27) and a semicircle (28). Each prints its results, which the tests
+check against the book's answers, and opens the system in the interactive window:
+`python examples/zadatak_027.py`.
+
 ## First picture
 
 ```python

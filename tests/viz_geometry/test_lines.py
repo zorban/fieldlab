@@ -155,3 +155,28 @@ def test_off_plane_body_does_not_take_all_the_lines():
     # the same in a 3D view with seeds only in z = 0
     layer, _, _ = _layer(s, cut_plane=Z0)
     assert layer.traced_sign == -1 and layer.lines
+
+
+@pytest.mark.parametrize("ring", [
+    lambda: Ring(0.1, Q=1 * nC),
+    lambda: Ring(0.1, Q=1 * nC, normal=(0, 0, 1)),
+], ids=["ring", "ring explicit normal"])
+def test_ring_cut_through_its_axis_has_lines_on_both_sides(ring):
+    """A cross-section through the axis cuts a ring in two dots; lines start evenly around both
+    (first-gallery, book problem 27), not only around one of them."""
+    layer, _, _ = _layer(_single(ring()), plane=Plane(0, 0.0))           # x = 0
+    starts = np.array([line[0] for line in layer.lines])
+    left, right = np.sum(starts[:, 1] < 0), np.sum(starts[:, 1] > 0)
+    assert left > 0 and right > 0
+    assert abs(left - right) <= 1
+    assert _max_angle(layer, _single(ring()), Plane(0, 0.0)) < 2.0
+
+
+def test_half_cut_ring_seeds_only_its_charged_dot():
+    """A ring with Q' = Q0 cos φ cut by x = 0 has opposite charges at y = ±a: positive lines
+    start only at the positive dot."""
+    layer, _, _ = _layer(_single(Ring(0.1, Q_prime=1 * nC * cos(phi), zero_direction=(0, 1, 0))),
+                         plane=Plane(0, 0.0))
+    starts = np.array([line[0] for line in layer.lines])
+    near = lambda y: np.linalg.norm(starts - [0, y, 0], axis=1) < 0.03   # noqa: E731
+    assert np.sum(near(0.1)) > 0 and np.sum(near(-0.1)) == 0

@@ -388,6 +388,15 @@ uključiti ili isključiti sam: `view.window(prompt=True)` ili `view.window(prom
 Prozor radi samo na računaru za kojim sediš (treba mu ekran i OpenGL 3.3). Ako se pojavi
 `DisplayError`, koristi `view.show()` ili `view.render("slika.png")` (vidi *Česte greške*).
 
+## Primeri
+
+U folderu [`examples/`](../examples/README.md) su zadaci iz Zbirke urađeni u FieldLab-u: tačkasta
+naelektrisanja (zadaci 4 i 9), štap (19), kružna kontura (27) i polukrug (28). Svaki primer je
+jedan kratak fajl sa objašnjenjem; ispiše rezultate (proverene prema rešenjima iz Zbirke) i otvori
+prozor sa promptom. Preuzmi ga sa GitHub-a i pokreni, na primer `python zadatak_027.py`; kako se
+primeri preuzimaju piše u [`examples/README.md`](../examples/README.md). Dobra su polazna tačka
+za sličan zadatak.
+
 ---
 
 ## VS Code

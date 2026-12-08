@@ -105,6 +105,16 @@ def _stratified(weights: np.ndarray, n: int) -> np.ndarray:
     return np.minimum(np.searchsorted(c, q), len(weights) - 1)
 
 
+def _split(n: int, weights: list[float]) -> list[int]:
+    """n split in proportion to the weights (largest remainder), summing to n."""
+    w = np.asarray(weights, dtype=float)
+    exact = n * w / w.sum()
+    counts = np.floor(exact).astype(int)
+    for i in np.argsort(-(exact - counts))[: n - counts.sum()]:
+        counts[i] += 1
+    return counts.tolist()
+
+
 def _candidates(shape, sign, plane, region, n: int, offset: float, *, point_radius=0.0):
     """Seed points and their 'away from the body' direction for one body.
 
@@ -145,16 +155,23 @@ def _candidates(shape, sign, plane, region, n: int, offset: float, *, point_radi
     dots = [e for e in elements if e[2] in ("dot", "ball")]
     rest = [e for e in elements if e[2] not in ("dot", "ball")]
     if dots:
-        # a point charge or a ball: evenly around it
-        center, w, kind, radius = max(dots, key=lambda e: e[1])
-        if w <= 0:
+        # a point charge or a ball: evenly around it. A ring or an arc cut through its axis is
+        # several dots: the seeds are split between the charged ones by their weight.
+        charged = [e for e in dots if e[1] > 0]
+        if not charged:
             return np.zeros((0, 3)), np.zeros((0, 3))
-        d = fibonacci_sphere(n) if plane is None else circle_directions(n, plane)
-        if kind == "dot":   # on the sphere's surface
-            start = max(radius, offset * POINT_SEED_DISTANCE / SEED_DISTANCE)
-        else:               # a ball has a real surface: keep away from it
-            start = radius + offset
-        return center + start * d, d
+        for (center, _, kind, radius), k in zip(charged, _split(n, [e[1] for e in charged]),
+                                                strict=True):
+            if k == 0:
+                continue
+            d = fibonacci_sphere(k) if plane is None else circle_directions(k, plane)
+            if kind == "dot":   # on the sphere's surface
+                start = max(radius, offset * POINT_SEED_DISTANCE / SEED_DISTANCE)
+            else:               # a ball has a real surface: keep away from it
+                start = radius + offset
+            pts.append(center + start * d)
+            dirs.append(d)
+        return np.vstack(pts), np.vstack(dirs)
     weights = np.array([e[1] for e in rest])
     for k, idx in enumerate(_stratified(weights, n)):
         m, _, kind, extra = rest[idx]
