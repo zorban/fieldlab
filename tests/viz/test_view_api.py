@@ -97,6 +97,30 @@ def test_legend_off_and_on_later():
     assert len(view.compute().legend) == 2
 
 
+def test_names_off_and_on_later():
+    """labels-toggle D1, visual-layers scenario "Names off later"."""
+    s, _ = problem_4()
+    view = s.view()
+    assert view.labels is True and view.compute().labels is True
+    view.labels = False
+    assert view.labels is False and view.compute().labels is False
+    view.labels = True
+    assert view.compute().labels is True
+
+
+@pytest.mark.parametrize("wrong", ["off", 0, 1, None])
+def test_wrong_labels_value(wrong):
+    """visual-layers scenario "Names switch is not a switch"."""
+    s, _ = problem_4()
+    with pytest.raises(InvalidInputError, match="labels must be True or False"):
+        s.view(labels=wrong)
+    for start in (True, False):
+        view = s.view(labels=start)
+        with pytest.raises(InvalidInputError, match="labels must be True or False"):
+            view.labels = wrong
+        assert view.labels is start
+
+
 @pytest.mark.parametrize("wrong", ["off", 0, 1, None])
 def test_wrong_legend_value(wrong):
     """system-view scenario "Not a switch"."""

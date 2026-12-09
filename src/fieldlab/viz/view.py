@@ -256,9 +256,9 @@ class View:
         self._check_not_empty()
         self._show_axes = _check_switch("axes", axes)
         self._show_legend = _check_switch("legend", legend)
+        self._show_labels = _check_switch("labels", labels)
         self.plane = None if cross_section is None else parse_plane(cross_section)
         self._region = None if region is None else explicit_region(region)
-        self.labels = bool(labels)
         self.alphabet = style.resolve_alphabet(alphabet)
         self._text_scale = style.resolve_text_size(text_size)
         self._theme = style.resolve_theme(theme)
@@ -271,9 +271,11 @@ class View:
         n = len(self.system.sources)
         where = ("in 3D" if self.plane is None else f"in the cross-section {self.plane}")
         missing = [name for name, shown in (("axes", self._show_axes),
-                                            ("legend", self._show_legend)) if not shown]
+                                            ("legend", self._show_legend),
+                                            ("names", self._show_labels)) if not shown]
         if missing:
-            where += " without " + " or ".join(missing)
+            where += " without " + " or ".join([", ".join(missing[:-1]), missing[-1]]
+                                               if len(missing) > 1 else missing)
         head = f"View of {n} source{'s' if n != 1 else ''} {where}"
         if not self.layers:
             return (f"{head}: no layers (add them with field_vectors(), field_lines(), "
@@ -328,6 +330,17 @@ class View:
     @legend.setter
     def legend(self, value: bool) -> None:
         self._show_legend = _check_switch("legend", value)
+
+    @property
+    def labels(self) -> bool:
+        """Whether the bodies' names are drawn. Set it to ``False`` to leave them out, for example
+        ``view.labels = False`` and then ``refresh()`` in the window's prompt (or the key ``n`` in
+        the window)."""
+        return self._show_labels
+
+    @labels.setter
+    def labels(self, value: bool) -> None:
+        self._show_labels = _check_switch("labels", value)
 
     def title(self, text: str) -> View:
         """Set the title shown at the top, exactly as written (Cyrillic or Latin); parts between
@@ -748,7 +761,7 @@ def _kind_names() -> str:
 
 
 def _check_switch(name: str, value) -> bool:
-    """An on/off option (``axes``, ``legend``): only ``True`` or ``False``."""
+    """An on/off option (``axes``, ``legend``, ``labels``): only ``True`` or ``False``."""
     if not isinstance(value, bool):
         raise InvalidInputError(f"{name} must be True or False; got {value!r}")
     return value

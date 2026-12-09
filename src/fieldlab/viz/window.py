@@ -105,6 +105,10 @@ def restore_camera(camera, state) -> None:
     camera.model_matrix = matrix.copy()
 
 
+#: The window's keys that turn a part of the picture off and on, and the view's switch for it.
+_KEY_SWITCHES = {ord("a"): "axes", ord("l"): "legend", ord("n"): "labels"}
+
+
 # -- the scene -------------------------------------------------------------------------------------
 def _window_scene_class(view, session: _Session, on_start):
     from fieldlab.viz import require_manim
@@ -142,14 +146,16 @@ def _window_scene_class(view, session: _Session, on_start):
                 self.camera_target = np.zeros(3, dtype=np.float32)
                 self._move_content(-self.fieldlab_pan)
                 return
-            if symbol in (ord("a"), ord("l")):
-                self._toggle("axes" if symbol == ord("a") else "legend")
+            switch = _KEY_SWITCHES.get(symbol)
+            if switch is not None:
+                self._toggle(switch)
                 return
             super().on_key_press(symbol, modifiers)
 
         def _toggle(self, name):
-            """Turn ``view.axes`` or ``view.legend`` off or on and redraw (optional-axes D3,
-            legend-toggle D2), so the prompt, a later refresh() and show() agree with the window."""
+            """Turn ``view.axes``, ``view.legend`` or ``view.labels`` off or on and redraw
+            (optional-axes D3, legend-toggle D2, labels-toggle D2), so the prompt, a later
+            refresh() and show() agree with the window."""
             before = getattr(view, name)
             setattr(view, name, not before)
             try:
@@ -309,9 +315,9 @@ def _new_shell():
 def _banner() -> str:
     return ("FieldLab: the window is open. Your variables and `view` are here. Change them, or "
             'add and remove layers (view.field_lines(), view.remove("field_lines"), '
-            "view.clear()), then refresh() redraws the window. view.axes = False and "
-            "view.legend = False (or the keys a and l in the window) hide the axes and the legend. "
-            "exit() closes it.")
+            "view.clear()), then refresh() redraws the window. view.axes = False, "
+            "view.legend = False and view.labels = False (or the keys a, l and n in the window) "
+            "hide the axes, the legend and the names. exit() closes it.")
 
 
 # -- entry point -----------------------------------------------------------------------------------

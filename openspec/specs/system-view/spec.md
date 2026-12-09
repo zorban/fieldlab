@@ -413,7 +413,8 @@ plane and the scroll wheel SHALL zoom. In both, the key `r` SHALL restore the st
 key `q` SHALL close the window, as SHALL the window's close button. The key `a` SHALL turn the axes
 off when they are shown and on when they are not, keeping the camera position, and SHALL set
 `view.axes` to match, so that the prompt, a later `refresh()` and later output draw what the window
-shows. The key `l` SHALL do the same for the legend and `view.legend`. The title and the legend
+shows. The key `l` SHALL do the same for the legend and `view.legend`, and the key `n` for the
+body names and `view.labels`. The title and the legend
 SHALL NOT move or scale with the camera.
 
 #### Scenario: Turning a 3D view
@@ -438,6 +439,11 @@ SHALL NOT move or scale with the camera.
 - **THEN** the window shows the view without the legend, with the same zoom, and `view.legend` is
   `False`; pressing `l` again brings the legend back and sets `view.legend` to `True`
 
+#### Scenario: Names off and on with a key
+- **WHEN** the window shows a 3D view with its body names, the user turns the camera and presses `n`
+- **THEN** the window shows the view without the names, from the same camera angle, and
+  `view.labels` is `False`; pressing `n` again brings the names back and sets it to `True`
+
 ### Requirement: Prompt next to the window in a terminal
 When `view.window()` is called from a program running in a terminal, including VS Code's Run
 button and its integrated terminal, it SHALL also open an interactive Python prompt in that
@@ -446,11 +452,12 @@ is not a terminal, it SHALL open only the window. `view.window(prompt=True)` and
 `view.window(prompt=False)` SHALL override this choice. In the prompt the names of the calling
 program's scope SHALL be available (for example the system and its sources) together with the
 view as `view`. Commands typed there SHALL be able to compute results, change the system, add
-and remove layers of the view and turn its axes and legend off and on (`view.axes = False`, `view.legend = False`), and `refresh()`
+and remove layers of the view and turn its axes, legend and body names off and on (`view.axes = False`, `view.legend = False`,
+`view.labels = False`), and `refresh()`
 SHALL redraw the window from the current system and view while keeping the camera position. The
 prompt's opening message SHALL say how to redraw, how to remove layers (`view.remove(...)`,
-`view.clear()`), how to turn the axes and the legend off (`view.axes = False`, `view.legend = False`, or the keys
-`a` and `l`) and how to close the
+`view.clear()`), how to turn the axes, the legend and the names off (`view.axes = False`, `view.legend = False`,
+`view.labels = False`, or the keys `a`, `l` and `n`) and how to close the
 window. `exit()` in the prompt SHALL close the window, and closing the window SHALL end the prompt;
 in both cases `window()` then returns. The prompt SHALL need IPython: when IPython is not installed
 and a prompt would be opened, the window SHALL open alone and a one-line message SHALL say how to

@@ -124,6 +124,11 @@ and `view.legend = True` turn it off and on later, like the axes: `print(view)` 
 legend", and in the window the key `l` turns it off and on. In a cross-section the plot no longer
 has to make room for the legend, so it may be drawn a little larger.
 
+**Names.** `s.view(labels=False)` draws the bodies without their names, and `view.labels = False`
+and `view.labels = True` turn them off and on later: `print(view)` says "without names", and in
+the window the key `n` turns them off and on. Names of marked points, force labels and potential
+values belong to their layers and stay.
+
 **Pictures for exams.** The pictures are drawn for a screen, light on black. `s.view(theme="print")`
 draws the same picture for paper: a white background, black text and names, dark grey axes, and
 darker colours for the field lines, equipotentials, vectors and forces, readable on white even at
@@ -175,6 +180,7 @@ view.window()
 | `r` | back to the starting view | back to the starting view |
 | `a` | axes off and on | axes off and on |
 | `l` | legend off and on | legend off and on |
+| `n` | names of the bodies off and on | names of the bodies off and on |
 | `q` or the close button | close the window | close the window |
 
 The plane of a cross-section is never tilted. The title and legend stay where they are.
