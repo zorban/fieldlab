@@ -89,3 +89,71 @@ def test_text_size_from_the_settings(monkeypatch):
     with pytest.raises(InvalidInputError, match=r"fieldlab\.settings\.text_size"):
         style.resolve_text_size(None)
     assert math.isclose(style.resolve_text_size(2), 2.0)
+
+
+# -- themes (svg-and-print-theme) -----------------------------------------------------------------
+def _luminance(hex_color):
+    def channel(c):
+        c /= 255
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (channel(c) for c in style._rgb(hex_color))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _contrast_on_white(hex_color, opacity=1.0):
+    """WCAG contrast ratio against white of ``hex_color`` drawn at ``opacity`` on white."""
+    blended = style._hex(opacity * style._rgb(hex_color) + (1 - opacity) * 255)
+    return 1.05 / (_luminance(blended) + 0.05)
+
+
+def test_screen_palette_is_the_old_look():
+    p = style.SCREEN
+    assert (p.background, p.text, p.axes, p.lines, p.equipotentials, p.force, p.point) == \
+        ("#000000", style.TEXT_COLOR, style.AXES_COLOR, style.LINE_COLOR,
+         style.EQUIPOTENTIAL_COLOR, style.FORCE_COLOR, style.POINT_COLOR)
+    assert p.magnitude_ramp == style.MAGNITUDE_RAMP
+    for t in (0, 0.3, 1):
+        assert p.magnitude_color(t) == style.magnitude_color(t)
+
+
+def test_print_palette_is_readable_on_white():
+    p = style.PRINT
+    assert p.background == "#FFFFFF" and p.text == "#000000" and p.point == "#000000"
+    field = style.FIELD_OPACITY
+    for name, color, opacity in [("text", p.text, 1), ("axes", p.axes, 1), ("force", p.force, 1),
+                                 ("lines", p.lines, field), ("equipotentials", p.equipotentials,
+                                                             field)]:
+        assert _contrast_on_white(color, opacity) >= 3, name
+    # the weak end of the vector ramp may be lighter; from the middle on it is readable
+    for color in p.magnitude_ramp[1:]:
+        assert _contrast_on_white(color) >= 3, color
+    # strong vectors are dark on white
+    assert _luminance(p.magnitude_ramp[-1]) < _luminance(p.magnitude_ramp[0])
+
+
+@pytest.mark.parametrize("value", [1, -1, 0])
+@pytest.mark.parametrize("scale", [None, 1.0])
+def test_charges_keep_their_colours_in_print(value, scale):
+    assert style.PRINT.charge_color(value, scale) == style.charge_color(value, scale)
+
+
+def test_theme_words_and_setting(monkeypatch):
+    assert style.resolve_theme("screen") == "screen"
+    assert style.resolve_theme("print") == "print"
+    assert style.resolve_theme(None) == "screen"
+    monkeypatch.setattr(settings, "theme", "print")
+    assert style.resolve_theme(None) == "print"
+    assert style.resolve_theme("screen") == "screen"
+
+
+@pytest.mark.parametrize("value", ["dark", 1, True, "Print"])
+def test_wrong_theme(value):
+    with pytest.raises(InvalidInputError, match=r'"screen".*"print"'):
+        style.resolve_theme(value)
+
+
+@pytest.mark.parametrize("value", [None, "dark"])
+def test_wrong_theme_setting(monkeypatch, value):
+    monkeypatch.setattr(settings, "theme", value)
+    with pytest.raises(InvalidInputError, match=r"fieldlab\.settings\.theme"):
+        style.resolve_theme(None)

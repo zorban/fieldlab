@@ -292,7 +292,7 @@ class System:
     # -- drawing ----------------------------------------------------------------------------------
     def view(self, cross_section=None, *, region=None, legend: bool = True, labels: bool = True,
              axes: bool = True, alphabet: str | None = None,
-             text_size: str | float | None = None):
+             text_size: str | float | None = None, theme: str | None = None):
         """A drawing of this system (needs the ``viz`` extra: Manim CE, ffmpeg and LaTeX).
 
         Example (book problem 4, chapter 1)::
@@ -316,12 +316,15 @@ class System:
         are in Serbian Cyrillic; ``alphabet="latin"`` (or ``fieldlab.settings.alphabet``)
         switches them to Serbian Latin. Names and formulas always use Latin letters.
         ``text_size`` is ``"small"``, ``"medium"`` (the default, or ``fieldlab.settings.text_size``)
-        or ``"large"``, or a number from 0.5 to 3 that scales all text.
+        or ``"large"``, or a number from 0.5 to 3 that scales all text. ``theme`` is
+        ``"screen"`` (light on black, the default, or ``fieldlab.settings.theme``) or ``"print"``
+        (white background and black text, for exams: ``view.render("slika.svg")``).
         """
         from fieldlab.viz.view import View  # imported here: calculations never load manim
 
         return View(self, cross_section=cross_section, region=region, legend=legend,
-                    labels=labels, axes=axes, alphabet=alphabet, text_size=text_size)
+                    labels=labels, axes=axes, alphabet=alphabet, text_size=text_size,
+                    theme=theme)
 
     def __repr__(self) -> str:
         names = ", ".join(n for _, n in self._entries) or "empty"

@@ -579,3 +579,93 @@ def test_a_cleared_view_without_axes(tmp_path):
         assert len(parts["bodies"]) == 3 and len(parts["body_labels"]) == 3
 
     build(view, tmp_path, check)
+
+
+# -- the print theme (svg-and-print-theme) --------------------------------------------------------
+def _print_views():
+    from fieldlab.units import cm, pC
+
+    a = 20 * cm
+    s4 = System()
+    s4.add(PointCharge(20 * pC, at=(-a, 0, 0), name="Q1"))
+    s4.add(PointCharge(20 * pC, at=(a, 0, 0), name="Q2"))
+    q3 = s4.add(PointCharge(-50 * pC, at=(0, 2 * a, 0), name="Q3"))
+    dipole = System()
+    dipole.add(PointCharge(1 * pC, at=(-2 * cm, 0, 0), name="Q1"))
+    dipole.add(PointCharge(-1 * pC, at=(2 * cm, 0, 0), name="Q2"))
+
+    def problem_4(theme):
+        return (s4.view(theme=theme).field_lines().forces(on=q3)
+                .point((0, a, a), name="A"))
+
+    def section(theme):
+        return (dipole.view(cross_section="z=0", theme=theme).field_lines()
+                .equipotentials(labels=True).forces().point((0, 1 * cm, 0), name="M"))
+
+    return {"3d": problem_4, "section": section}
+
+
+def _hex(color):
+    return color.to_hex().upper()[:7]
+
+
+def _colors(mob, stroke=True):
+    """The colours of the drawn parts (with points) of ``mob``."""
+    out = set()
+    for sub in mob.get_family():
+        if not sub.has_points():
+            continue
+        if stroke and sub.get_stroke_width() > 0 and sub.get_stroke_opacity() > 0:
+            out.add(_hex(sub.get_stroke_color()))
+        if sub.get_fill_opacity() > 0:
+            out.add(_hex(sub.get_fill_color()))
+    return out
+
+
+@pytest.mark.parametrize("kind", ["3d", "section"])
+def test_print_theme_colours(tmp_path, kind):
+    make = _print_views()[kind]
+    p = style.PRINT
+
+    def check(scene):
+        parts = scene.fieldlab_parts
+        camera = scene.renderer.camera
+        assert _hex(camera.background_color) == "#FFFFFF"
+        camera.reset()
+        camera.capture_mobjects(scene.mobjects)
+        assert (camera.pixel_array[:4, :4, :3] == 255).all()          # white paper
+        # text is black (its outline is the white background)
+        title = [parts["title"]] if parts["title"] is not None else []
+        for text in [*title, parts["legend"][0][1], *parts["body_labels"], *parts["names"]]:
+            assert _colors(text, stroke=False) <= {"#000000", p.force}, text
+        assert all(_colors(t, stroke=False) == {"#000000"} for t in title)
+        assert _colors(parts["legend"][0][1], stroke=False) == {"#000000"}
+        assert _colors(parts["axes"]) == {p.axes}
+        assert all(_colors(lab, stroke=False) == {p.axes}
+                   for lab in parts["axis_labels"] + parts["ticks"])
+        for layer, (group, _) in zip(scene.fieldlab_view.layers, parts["layers"], strict=True):
+            expected = {"lines": {p.lines}, "equipotentials": {p.equipotentials},
+                        "forces": {p.force}, "point": {p.point}}[layer.kind]
+            assert _colors(group) == expected, layer.kind
+        body = _colors(parts["bodies"], stroke=False)
+        assert p.positive in body and p.negative in body
+        return [sub.points.copy() for sub in scene.mobjects for sub in sub.get_family()]
+
+    printed = build(make("print"), tmp_path, check)
+    screen = build(make("screen"), tmp_path,
+                   lambda scene: [sub.points.copy() for sub in scene.mobjects
+                                  for sub in sub.get_family()])
+    # only the colours differ: every shape is where it is on screen
+    assert len(printed) == len(screen)
+    assert all(np.array_equal(a, b) for a, b in zip(printed, screen, strict=True))
+
+
+def test_screen_theme_is_the_default_picture(tmp_path, monkeypatch):
+    from fieldlab import settings
+
+    monkeypatch.chdir(tmp_path)
+    make = _print_views()["section"]
+    first = make("screen").show(open=False).read_bytes()
+    assert settings.theme == "screen"
+    view = make(None)                                               # no argument: the setting
+    assert view.theme == "screen" and view.show(open=False).read_bytes() == first

@@ -208,3 +208,39 @@ def test_axes_unchanged_without_arrows_near_their_ends(at):
     plain = s.view().compute()
     computed = s.view().field_vectors(at=at).compute()
     assert [(a.lo, a.hi) for a in computed.axes] == [(a.lo, a.hi) for a in plain.axes]
+
+
+# -- theme (svg-and-print-theme) ------------------------------------------------------------------
+def test_theme_argument_setting_and_setter(monkeypatch):
+    from fieldlab.viz import style
+
+    s, _ = problem_4()
+    assert s.view().theme == "screen" and s.view().compute().palette is style.SCREEN
+    monkeypatch.setattr(settings, "theme", "print")
+    assert s.view().theme == "print"
+    assert s.view(theme="screen").theme == "screen"                # the argument wins
+    view = s.view(theme="screen")
+    view.theme = "print"
+    assert view.theme == "print" and view.compute().palette is style.PRINT
+    view.theme = "screen"
+    assert view.compute().palette is style.SCREEN
+
+
+@pytest.mark.parametrize("wrong", ["dark", None, 1, True])
+def test_wrong_theme(wrong):
+    s, _ = problem_4()
+    if wrong is not None:                                          # None means the setting
+        with pytest.raises(InvalidInputError, match=r'"screen".*"print"'):
+            s.view(theme=wrong)
+    view = s.view(theme="print")
+    with pytest.raises(InvalidInputError, match=r'"screen".*"print"'):
+        view.theme = wrong
+    assert view.theme == "print"                                   # unchanged
+
+
+def test_theme_is_documented():
+    from fieldlab.viz.view import View
+
+    assert '``theme``' in System.view.__doc__ and '"print"' in System.view.__doc__
+    assert 'theme="print"' in View.__doc__
+    assert "screen" in View.theme.__doc__ and "print" in View.theme.__doc__

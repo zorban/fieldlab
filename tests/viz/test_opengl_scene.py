@@ -216,3 +216,25 @@ def test_without_axes_under_opengl(make, tmp_path):
 
     frame = render_opengl(make(axes=False), tmp_path, check)
     assert _bright(frame) > 0
+
+
+@pytest.mark.parametrize("make", [problem_4, dipole_section], ids=["3d", "section"])
+def test_print_theme_under_opengl(make, tmp_path):
+    """svg-and-print-theme: white paper, dark text and the print colours under OpenGL too."""
+    from fieldlab.viz import style
+
+    seen = {}
+
+    def check(scene):
+        parts = scene.fieldlab_parts
+        seen["axes"] = {sub.get_stroke_color().to_hex().upper()[:7]
+                        for sub in parts["axes"].get_family() if sub.has_points()}
+        seen["names"] = {sub.get_fill_color().to_hex().upper()[:7]
+                         for lab in parts["body_labels"] for sub in lab.get_family()
+                         if sub.has_points()}
+
+    frame = render_opengl(make(theme="print"), tmp_path, check)
+    assert (frame[:4, :4] == 255).all()                     # white paper
+    assert seen["axes"] == {style.PRINT.axes} and seen["names"] == {"#000000"}
+    screen = render_opengl(make(), tmp_path)
+    assert (screen[:4, :4] == 0).all()                      # the screen theme stays black

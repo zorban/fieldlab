@@ -227,6 +227,30 @@ def test_axes_off_from_the_prompt_keeps_the_camera(fake_window):
     assert _same(seen["after_camera"], seen["camera"])
 
 
+def test_print_theme_from_the_prompt_keeps_the_camera(fake_window):
+    """svg-and-print-theme, system-view scenario "Changing the theme in the window"."""
+    _, _, view = problem_4()
+
+    def to_print(v):
+        v.theme = "print"
+
+    seen, actions = _change_then_refresh(view, to_print)
+    before = {}
+
+    def background(key):
+        def read(scene):
+            before[key] = tuple(scene.renderer.background_color)
+        return read
+
+    actions = {1: background("start"), **actions, 16: background("after")}
+    fake_window(frames=20, actions=actions)
+    view.window(prompt=False)
+    assert not seen["thread"].is_alive()
+    assert before["start"][:3] == (0, 0, 0) and before["after"][:3] == (1, 1, 1)
+    assert seen["kinds"] == ["lines", "forces"] and seen["bodies"] == 3
+    assert _same(seen["after_camera"], seen["camera"])
+
+
 def test_a_that_cannot_redraw_leaves_the_axes_setting(fake_window, capsys):
     s, _, view = problem_4()
     seen = {}

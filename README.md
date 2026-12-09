@@ -55,7 +55,7 @@ if __name__ == "__main__":
 ```
 
 `view.show()` writes `media/fieldlab_preview.png` (in Jupyter it appears below the cell);
-`view.render(...)` writes `.mp4`, `.gif` or `.png` and returns the file's absolute path. A
+`view.render(...)` writes `.mp4`, `.gif`, `.png` or `.svg` and returns the file's absolute path. A
 cross-section is `s.view(cross_section="z=0")`, where `view.equipotentials(labels=True)` and
 `view.field_vectors()` are useful too.
 
@@ -119,6 +119,28 @@ axis labels, in 3D and in a cross-section. Everything else, the legend and title
 keeps the choice, and `print(view)` says "without axes" when they are off. In the window, the key
 `a` turns them off and on.
 
+**Pictures for exams.** The pictures are drawn for a screen, light on black. `s.view(theme="print")`
+draws the same picture for paper: a white background, black text and names, dark grey axes, and
+darker colours for the field lines, equipotentials, vectors and forces, readable on white even at
+the field's default opacity. Positive charges stay red and negative ones blue. Render it to `.svg`
+for an exam or a handout:
+
+```python
+    view = s.view(theme="print")
+    view.field_lines()
+    view.forces(on=q3)
+    view.render("zadatak_004.svg")
+```
+
+An `.svg` is the same still image as `.png`, made of vector shapes, so it stays sharp at any size
+in Word, LibreOffice, Inkscape or a browser (in LaTeX, with the `svg` package or after converting
+it to PDF). Its parts can be moved, deleted or recoloured in a vector editor. Its letters are
+outlines rather than editable text, so it looks the same on a computer without the fonts.
+`quality=` changes only its nominal size. A print `.svg` has no background, so the page shows
+through; a screen `.svg` keeps its black. `fieldlab.settings.theme = "print"` draws every view of
+a program on white, `view.theme = "print"` changes one view later, and `theme="screen"` is the
+default look.
+
 ## Interactive window
 
 `view.window()` opens the view in a window that you can turn and zoom with the mouse, like
@@ -171,6 +193,9 @@ In [7]: view.axes = False
 In [8]: refresh()      # the window without axes (the key a does the same)
 In [9]: exit()         # close the window (closing the window also ends the prompt)
 ```
+
+`view.theme = "print"` followed by `refresh()` shows the view on white, as it will be printed, and
+`view.render("slika.svg")` in the prompt saves it.
 
 VS Code's Run button runs the program in its terminal, so the prompt opens there too. In Jupyter
 only the window opens, and the cell runs until the window is closed. `view.window(prompt=True)`

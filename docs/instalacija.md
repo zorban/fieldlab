@@ -261,7 +261,7 @@ F = (0, -8.04e-11, 0) N
 
 `view.show()` za nekoliko sekundi napravi sliku `media/fieldlab_preview.png` i otvori je (u
 Jupyter-u se slika pojavi ispod ćelije). `view.render(...)` pravi video `.mp4` (ili `.gif`, ili
-sliku `.png`) i ispisuje gde je sačuvan; to traje oko pola minuta. Na videu se pojave
+sliku `.png` ili `.svg`) i ispisuje gde je sačuvan; to traje oko pola minuta. Na videu se pojave
 naelektrisanja, pa linije polja, pa sila na Q3, a kamera na kraju obiđe ceo sistem.
 
 Presek u ravni `z = 0` (sa ekvipotencijalnim linijama i vektorima polja):
@@ -334,6 +334,27 @@ ih kasnije isključi, a `view.axes = True` vrati; `view.clear()` ne menja ovaj i
 `print(view)` napiše "without axes" kada su ose isključene. U prozoru taster `a` isključuje i
 uključuje ose.
 
+**Slike za ispit.** Slike su napravljene za ekran: svetlo na crnom. `s.view(theme="print")` crta
+istu sliku za papir: bela pozadina, crn tekst i oznake, tamnosive ose, a linije polja,
+ekvipotencijale, vektori i sile u tamnijim bojama koje se dobro vide na belom. Pozitivna
+naelektrisanja ostaju crvena, a negativna plava. Za ispit ili zbirku snimi je kao `.svg`:
+
+```python
+    view = s.view(theme="print")
+    view.field_lines()
+    view.forces(on=q3)
+    view.render("zadatak_004.svg")
+```
+
+`.svg` je ista slika kao `.png`, ali od vektorskih oblika, pa ostaje oštra u svakoj veličini u
+Word-u, LibreOffice-u, Inkscape-u ili pregledaču (u LaTeX-u sa paketom `svg` ili posle
+pretvaranja u PDF). U vektorskom programu delove slike možeš pomeriti, obrisati ili im promeniti
+boju. Slova su nacrtana kao oblici, a ne kao tekst koji se kuca, pa slika svuda izgleda isto, i na
+računaru bez tih fontova. `quality=` menja samo nazivnu veličinu slike. `.svg` u temi `"print"`
+nema pozadinu, pa se kroz nju vidi papir; u temi `"screen"` zadržava crnu pozadinu.
+`fieldlab.settings.theme = "print"` crta sve slike u programu na belom, `view.theme = "print"`
+menja jednu sliku kasnije, a `theme="screen"` je podrazumevani izgled.
+
 ## Prozor sa mišem
 
 Umesto slike ili videa, `view.window()` otvara prozor u kome sistem okrećeš i uveličavaš mišem.
@@ -386,6 +407,9 @@ In [7]: view.axes = False
 In [8]: refresh()      # prozor bez osa (isto radi taster a)
 In [9]: exit()         # zatvara prozor (i zatvaranje prozora završava prompt)
 ```
+
+`view.theme = "print"` pa `refresh()` pokaže sliku na belom, kakva će biti odštampana, a
+`view.render("slika.svg")` u promptu je snimi.
 
 Prompt traži IPython: `pip install ipython` (u aktivnom okruženju; uz Jupyter je već
 instaliran). Bez njega se otvori samo prozor, uz poruku kako da ga instaliraš.

@@ -34,7 +34,9 @@ from fieldlab.viz.region import (
 from fieldlab.viz.sampling import FieldSampler
 
 QUALITIES = {"low": "low_quality", "medium": "medium_quality", "high": "high_quality"}
-FORMATS = {".mp4": "mp4", ".gif": "gif", ".png": "png"}
+#: suffix → the format Manim renders in (an SVG is drawn from the finished still, see .svg)
+FORMATS = {".mp4": "mp4", ".gif": "gif", ".png": "png", ".svg": "png"}
+STILLS = (".png", ".svg")
 DEFAULT_CAMERA = (70.0, -60.0)   # (phi, theta) in degrees: oblique, all three axes visible
 
 
@@ -206,6 +208,8 @@ class ComputedView:
     camera: tuple[float, float]
     alphabet: str
     text_scale: float = 1.0
+    #: the colours to draw in (``view.theme``)
+    palette: style.Palette = style.SCREEN
     #: one per layer, in the order of ``layers``
     layer_styles: list[LayerStyle] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
@@ -237,11 +241,16 @@ class View:
     Text is drawn at the medium size; ``System.view(text_size="large")`` (or ``"small"``, or a
     number from 0.5 to 3) scales all of it, and ``fieldlab.settings.text_size`` sets the default.
     ``view.text_size = "large"`` changes it later, for example before ``refresh()`` in the window.
+
+    Colours are for a screen (light on black). ``System.view(theme="print")`` draws on white with
+    black text and darker colours, for exams and handouts; ``fieldlab.settings.theme`` sets the
+    default and ``view.theme = "print"`` changes it later. ``view.render("slika.svg")`` writes a
+    vector image that scales without blur in a document.
     """
 
     def __init__(self, system, *, cross_section=None, region=None, legend: bool = True,
                  labels: bool = True, axes: bool = True, alphabet: str | None = None,
-                 text_size: str | float | None = None):
+                 text_size: str | float | None = None, theme: str | None = None):
         require_manim()
         self.system = system
         self._check_not_empty()
@@ -252,6 +261,7 @@ class View:
         self.labels = bool(labels)
         self.alphabet = style.resolve_alphabet(alphabet)
         self._text_scale = style.resolve_text_size(text_size)
+        self._theme = style.resolve_theme(theme)
         self._title: str | None = None
         self._camera = DEFAULT_CAMERA
         self.layers: list = []
@@ -284,6 +294,16 @@ class View:
     @text_size.setter
     def text_size(self, value: str | float) -> None:
         self._text_scale = style.text_scale(value)
+
+    @property
+    def theme(self) -> str:
+        """The colours the view is drawn in: ``"screen"`` (light on black) or ``"print"`` (dark
+        on white, for paper). Set it to change the colours of everything drawn afterwards."""
+        return self._theme
+
+    @theme.setter
+    def theme(self, value: str) -> None:
+        self._theme = style.check_theme(value)
 
     @property
     def axes(self) -> bool:
@@ -371,6 +391,7 @@ class View:
             bodies=bodies, layers=layers, title=self._title_parts(unit),
             legend=legend if self.legend else [], labels=self.labels, camera=self._camera,
             alphabet=self.alphabet, text_scale=self._text_scale, layer_styles=styles,
+            palette=style.THEMES[self._theme],
         )
 
     def _compute_layer(self, spec, ctx):
@@ -646,8 +667,12 @@ class View:
     def render(self, path, quality: str = "medium") -> Path:
         """Write the view to ``path`` (``.mp4`` or ``.gif``: an animation in which the bodies
         and then each layer appear, followed in 3D by a camera orbit; ``.png``: a still image of
-        the finished scene). ``quality`` is ``"low"``, ``"medium"`` or ``"high"``. Returns the
-        absolute path; an existing file is overwritten."""
+        the finished scene; ``.svg``: the same still image as vectors, which scales without blur
+        in a document and can be retouched in a vector editor; its letters are outlines).
+        ``quality`` is ``"low"``, ``"medium"`` or ``"high"`` (for ``.svg`` only the nominal size
+        in pixels). Returns the absolute path; an existing file is overwritten. For an exam or a
+        handout, draw on white: ``s.view(theme="print")``; its ``.svg`` has no background, so the
+        page shows through."""
         target = Path(path)
         suffix = target.suffix.lower()
         if suffix not in FORMATS:
@@ -658,7 +683,7 @@ class View:
             raise InvalidInputError(
                 f'quality must be "low", "medium" or "high"; got {quality!r}'
             )
-        out = self._render_file(target, quality, animate=suffix != ".png")
+        out = self._render_file(target, quality, animate=suffix not in STILLS)
         if _in_jupyter():
             _display(out)
         return out
@@ -667,6 +692,7 @@ class View:
         m = require_manim()
         target = target.resolve()
         fmt = FORMATS[target.suffix.lower()]
+        svg = target.suffix.lower() == ".svg"
         scene_cls = self.scene_class()
         scene_cls.animate_layers = animate
         with tempfile.TemporaryDirectory(prefix="fieldlab_") as tmp:
@@ -679,8 +705,17 @@ class View:
             with m.tempconfig(options):
                 scene = scene_cls()
                 scene.render()
+                target.parent.mkdir(parents=True, exist_ok=True)
+                if svg:
+                    from fieldlab.viz.svg import write_svg
+
+                    # print: no background, the page is the paper (and no white box to
+                    # click on in an editor); screen: its black, without which its light
+                    # lines would vanish on a white page
+                    paper = self._theme == "print"
+                    return write_svg(scene, target,
+                                     None if paper else style.THEMES[self._theme].background)
                 produced = _produced_file(scene, Path(tmp), fmt)
-            target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(produced, target)
         return target
 
@@ -750,9 +785,11 @@ def _in_jupyter() -> bool:
 
 
 def _display(path: Path) -> None:
-    from IPython.display import Image, Video, display
+    from IPython.display import SVG, Image, Video, display
 
     if path.suffix.lower() == ".mp4":
         display(Video(str(path), embed=True))
+    elif path.suffix.lower() == ".svg":
+        display(SVG(filename=str(path)))
     else:
         display(Image(filename=str(path)))

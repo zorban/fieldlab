@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import math
 import re
+from dataclasses import dataclass
 
 import numpy as np
 
@@ -24,6 +25,47 @@ POINT_COLOR = "#FFFFFF"
 TEXT_COLOR = "#FFFFFF"
 #: Field strength ramp, weak → strong (violet → yellow; light enough on a black background).
 MAGNITUDE_RAMP = ("#7B5EA7", "#3B7DD8", "#21A68C", "#8CD150", "#FDE725")
+
+
+# -- themes (svg-and-print-theme design D2, D3) ---------------------------------------------------
+@dataclass(frozen=True)
+class Palette:
+    """The colours a view is drawn in. Only colours differ between themes: sizes, widths,
+    opacities and positions are the same."""
+
+    name: str
+    background: str
+    text: str
+    axes: str
+    lines: str
+    equipotentials: str
+    force: str
+    point: str
+    magnitude_ramp: tuple[str, ...]
+    positive: str = POSITIVE
+    negative: str = NEGATIVE
+    neutral: str = NEUTRAL
+
+    def charge_color(self, value: float, scale: float | None = None) -> str:
+        """Red for positive, blue for negative, grey for zero (see :func:`charge_color`)."""
+        return charge_color(value, scale, self)
+
+    def magnitude_color(self, t: float) -> str:
+        """Colour of a field vector at ``t`` ∈ [0, 1] (weak → strong)."""
+        return ramp(self.magnitude_ramp, t)
+
+
+#: Light text and lines on black: the look of every picture before themes existed.
+SCREEN = Palette("screen", background="#000000", text=TEXT_COLOR, axes=AXES_COLOR,
+                 lines=LINE_COLOR, equipotentials=EQUIPOTENTIAL_COLOR, force=FORCE_COLOR,
+                 point=POINT_COLOR, magnitude_ramp=MAGNITUDE_RAMP)
+#: For paper: white background, black text, and colours with at least 3:1 contrast on white at
+#: the opacity they are drawn with (field lines and equipotentials at FIELD_OPACITY). Strong field
+#: vectors are dark, as they are bright on black (viridis, light → dark).
+PRINT = Palette("print", background="#FFFFFF", text="#000000", axes="#616161",
+                lines="#8D5E00", equipotentials="#006E78", force="#9C27B0", point="#000000",
+                magnitude_ramp=("#35B779", "#1F9E89", "#26828E", "#3E4A89", "#440154"))
+THEMES: dict[str, Palette] = {"screen": SCREEN, "print": PRINT}
 
 # -- the default look (sizes-and-opacity design D1) -----------------------------------------------
 # Text in Manim font points, lines in Manim stroke widths. Names and forces stand out; the field
@@ -166,6 +208,26 @@ def resolve_alphabet(value: str | None) -> str:
     return value
 
 
+def resolve_theme(value: str | None) -> str:
+    """The theme for a view: the argument, else ``fieldlab.settings.theme``."""
+    where = "theme"
+    if value is None:
+        from fieldlab import settings
+
+        value, where = settings.theme, "fieldlab.settings.theme"
+    return check_theme(value, where)
+
+
+def check_theme(value, where: str = "theme") -> str:
+    """``value`` if it is a theme's name, else an error that lists them."""
+    if not isinstance(value, str) or value not in THEMES:
+        raise InvalidInputError(
+            f'{where} must be "screen" (light on black, the default) or "print" (dark on white, '
+            f"for paper); got {value!r}"
+        )
+    return value
+
+
 _PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
 
@@ -202,19 +264,21 @@ def ramp(stops, t: float) -> str:
     return _hex((1 - f) * _rgb(stops[i]) + f * _rgb(stops[i + 1]))
 
 
-def charge_color(value: float, scale: float | None = None) -> str:
+def charge_color(value: float, scale: float | None = None, palette: Palette | None = None) -> str:
     """Red for positive, blue for negative, grey for zero; with ``scale``, the colour fades
-    to grey as ``|value|/scale`` goes to 0 (non-uniform densities)."""
+    to grey as ``|value|/scale`` goes to 0 (non-uniform densities). ``palette`` defaults to
+    the screen theme."""
+    p = SCREEN if palette is None else palette
     if scale is None:
-        return POSITIVE if value > 0 else NEGATIVE if value < 0 else NEUTRAL
+        return p.positive if value > 0 else p.negative if value < 0 else p.neutral
     t = 0.0 if scale == 0 else float(np.clip(value / scale, -1.0, 1.0))
     if t >= 0:
-        return ramp((NEUTRAL, POSITIVE), t)
-    return ramp((NEUTRAL, NEGATIVE), -t)
+        return ramp((p.neutral, p.positive), t)
+    return ramp((p.neutral, p.negative), -t)
 
 
-def magnitude_color(t: float) -> str:
-    return ramp(MAGNITUDE_RAMP, t)
+def magnitude_color(t: float, palette: Palette | None = None) -> str:
+    return ramp((SCREEN if palette is None else palette).magnitude_ramp, t)
 
 
 # -- numbers --------------------------------------------------------------------------------------

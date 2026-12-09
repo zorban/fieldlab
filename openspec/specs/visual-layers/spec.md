@@ -274,7 +274,10 @@ SHALL be drawn at opacity 0.7 by default, so that the field stays in the backgro
 layer SHALL be solid by default.
 
 Force arrows, their components, their labels and their legend swatch SHALL be magenta
-(`#E040FB`), a colour that no other part of the picture uses or comes close to.
+(`#E040FB` in the screen theme, a darker magenta in the print theme), a colour that no other part
+of the picture uses or comes close to. The colours named in this requirement are those of the
+screen theme; the print theme (system-view capability) SHALL keep every size, width, opacity and
+position described here, with its own colours.
 
 The largest point charge in a view SHALL be drawn as a sphere whose radius is 1.5 % of the region's
 largest side, and the others smaller as `|Q|` requires. Field lines SHALL start on a point
@@ -310,6 +313,11 @@ surface, in 3D views and in cross-sections, so that no line is drawn across them
 #### Scenario: Small charges
 - **WHEN** a view's region is 40 mm across and its largest point charge is drawn
 - **THEN** the sphere's radius is 0.6 mm, and field lines start at its surface
+
+#### Scenario: Forces stand out in print
+- **WHEN** book problem 4 is drawn with `theme="print"`, `field_lines()` and `forces(on=q3)`
+- **THEN** the force arrow and its label are a dark magenta that differs clearly from the field
+  lines, the red and blue charges and the black text, and the field lines are drawn at opacity 0.7
 
 ### Requirement: Line width and opacity of a layer
 `view.field_vectors`, `view.field_lines`, `view.equipotentials` and `view.forces` SHALL accept

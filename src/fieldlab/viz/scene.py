@@ -60,7 +60,7 @@ POINT_Z_INDEX = 5
 TICK_CLEARANCE_3D = 0.5
 
 
-def rich_text(parts, font_size: float = LEGEND_SIZE, color: str = style.TEXT_COLOR):
+def rich_text(parts, font_size: float = LEGEND_SIZE, color: str = style.SCREEN.text):
     """A row of Pango text (words, any alphabet) and MathTex (symbols) on one baseline."""
     m = require_manim()
     from fieldlab.viz.tex import serbian_tex_template
@@ -92,11 +92,12 @@ def rich_text(parts, font_size: float = LEGEND_SIZE, color: str = style.TEXT_COL
     return group
 
 
-def _outlined(m, mob):
-    """A dark outline behind a label, so it stays readable over lines and arrows (Cairo only:
-    under OpenGL a stroke behind the fill is drawn over it and hides the letters)."""
+def _outlined(m, mob, background: str):
+    """An outline in the background colour behind a label, so it stays readable over lines and
+    arrows (Cairo only: under OpenGL a stroke behind the fill is drawn over it and hides the
+    letters)."""
     if not _uses_opengl(m):
-        mob.set_stroke(m.config.background_color, width=4, background=True)
+        mob.set_stroke(background, width=4, background=True)
     return mob
 
 
@@ -204,9 +205,11 @@ class _Builder:
         self.opengl = _uses_opengl(m)
         #: the view's text size factor (1 = medium, design D6)
         self.k = computed.text_scale
+        #: the view's colours (svg-and-print-theme design D2)
+        self.p = computed.palette
 
     # -- helpers ----------------------------------------------------------------------------------
-    def _label(self, tex, at, size=None, color=style.TEXT_COLOR, opacity=1.0, away_from=None):
+    def _label(self, tex, at, size=None, color=None, opacity=1.0, away_from=None):
         """A LaTeX label centred at ``at``; ``size`` (default: the name size) is scaled by the
         view's text size. A label larger than medium moves away from ``away_from`` (a scene
         point: its body or arrow) by the growth of its half diagonal, so it stays beside it."""
@@ -214,7 +217,7 @@ class _Builder:
 
         size = (NAME_SIZE if size is None else size) * self.k
         mob = self.m.MathTex(tex, tex_template=serbian_tex_template(), font_size=size,
-                             color=color)
+                             color=self.p.text if color is None else color)
         center = self.map.one(at)
         if self.k > 1 and away_from is not None:
             direction = center - np.asarray(away_from, dtype=float)
@@ -228,7 +231,7 @@ class _Builder:
             # offset from this point (_fit_inside)
             mob.fieldlab_anchor = np.array(away_from, dtype=float)
         mob.set_opacity(opacity)
-        return _outlined(self.m, mob)
+        return _outlined(self.m, mob, self.p.background)
 
     def _vmobject(self, **kwargs):
         """A plain VMobject of the active renderer (Manim's VMobject is Cairo-only)."""
@@ -317,7 +320,7 @@ class _Builder:
             b = origin.copy()
             a[axis.index], b[axis.index] = axis.lo, axis.hi
             start, end = self.map.one(a), self.map.one(b)
-            arrow = m.Arrow(start, end, buff=0, stroke_width=2, color=style.AXES_COLOR,
+            arrow = m.Arrow(start, end, buff=0, stroke_width=2, color=self.p.axes,
                             max_tip_length_to_length_ratio=0.03)
             group.add(self._crossed(arrow, arrow.get_tip(), end - start, end))
             for t, text in zip(axis.ticks, axis.tick_labels, strict=True):
@@ -329,18 +332,18 @@ class _Builder:
                     not self.three_d and axis is c.axes[0]) else 0
                 off = np.zeros(3)
                 off[other] = -tick
-                group.add(m.Line(q - off, q + off, stroke_width=2, color=style.AXES_COLOR))
+                group.add(m.Line(q - off, q + off, stroke_width=2, color=self.p.axes))
                 if not label_it:
                     continue    # "0" once at the origin; nothing hidden under a charge
                 lab = _outlined(m, m.MathTex(text, font_size=TICK_SIZE * self.k,
-                                             color=style.AXES_COLOR))
+                                             color=self.p.axes), self.p.background)
                 lab.move_to(q + (1 + 2.5 * self.k) * off)
                 ticks.append(lab)
             end = self.map.one(b)
             direction = end - self.map.one(a)
             direction /= np.linalg.norm(direction)
             lab = m.MathTex(axis.label_tex, font_size=AXIS_LABEL_SIZE * self.k,
-                            color=style.AXES_COLOR)
+                            color=self.p.axes)
             lab.move_to(end + 0.45 * self.k * direction)
             labels.append(lab)
         return group, labels, ticks
@@ -365,7 +368,7 @@ class _Builder:
         faded = style.PROJECTION_OPACITY if shape.faded else 1.0
         for p in shape.primitives:
             if isinstance(p, sh.Dot):
-                color = style.charge_color(p.value, p.scale)
+                color = self.p.charge_color(p.value, p.scale)
                 r = self.map.length(p.radius)
                 if self.three_d and not shape.faded:      # a ball, from every side
                     mob = m.Sphere(self.map.one(p.position), radius=r, resolution=(10, 20))
@@ -379,10 +382,10 @@ class _Builder:
                 pts = np.vstack([p.points, p.points[:1]]) if p.closed else p.points
                 vals = np.concatenate([p.values, p.values[:1]]) if p.closed else p.values
                 if p.scale is None:
-                    group.add(self._polyline(pts, style.charge_color(vals[0]), 7, p.opacity))
+                    group.add(self._polyline(pts, self.p.charge_color(vals[0]), 7, p.opacity))
                 else:
                     for k in range(len(pts) - 1):
-                        color = style.charge_color((vals[k] + vals[k + 1]) / 2, p.scale)
+                        color = self.p.charge_color((vals[k] + vals[k + 1]) / 2, p.scale)
                         group.add(self._polyline(pts[k:k + 2], color, 7, p.opacity))
             elif isinstance(p, sh.Mesh):
                 V = self.map(p.vertices)
@@ -390,17 +393,17 @@ class _Builder:
                 for tri, value, op in zip(p.triangles, p.values, ops, strict=True):
                     face = m.ThreeDVMobject() if self.three_d else self._vmobject()
                     face.set_points_as_corners([V[tri[0]], V[tri[1]], V[tri[2]], V[tri[0]]])
-                    face.set_fill(style.charge_color(value, p.scale), opacity=0.8 * op)
+                    face.set_fill(self.p.charge_color(value, p.scale), opacity=0.8 * op)
                     face.set_stroke(width=0)
                     group.add(face)
             elif isinstance(p, sh.SolidBall):
-                color = style.charge_color(p.value, p.scale)
+                color = self.p.charge_color(p.value, p.scale)
                 mob = m.Sphere(self.map.one(p.center), radius=self.map.length(p.radius),
                                resolution=(16, 24))
                 mob.set_fill(color, opacity=p.opacity).set_stroke(width=0)
                 group.add(mob)
             elif isinstance(p, sh.FilledDisc):
-                color = style.charge_color(p.value, p.scale)
+                color = self.p.charge_color(p.value, p.scale)
                 group.add(m.Circle(radius=self.map.length(p.radius), color=color,
                                    fill_color=color, fill_opacity=p.opacity,
                                    stroke_opacity=p.opacity)
@@ -430,36 +433,36 @@ class _Builder:
                                        strict=True):
                 # arrows at given points keep the heads of shorter arrows (tip_length)
                 head = length if layer.tip_length is None else min(length, layer.tip_length)
-                a = self._arrow(p, d * length, style.magnitude_color(t), WIDTHS["vectors"] * w,
+                a = self._arrow(p, d * length, self.p.magnitude_color(t), WIDTHS["vectors"] * w,
                                 o, tip=0.35 * self.map.length(head) * w)
                 if a is not None:
                     group.add(a)
         elif layer.kind == "lines":
             for line in layer.lines:
-                group.add(self._polyline(line, style.LINE_COLOR, WIDTHS["lines"] * w, o))
+                group.add(self._polyline(line, self.p.lines, WIDTHS["lines"] * w, o))
             size = 0.025 * self.c.region.size * self.c.region.scale * w
             for pos, d in layer.arrows:
-                tri = self._triangle(pos, d * 1e-3 * self.c.region.size, size, style.LINE_COLOR,
+                tri = self._triangle(pos, d * 1e-3 * self.c.region.size, size, self.p.lines,
                                      o)
                 if tri is not None:
                     group.add(tri)
         elif layer.kind == "equipotentials":
             for _, pts in layer.lines:
-                group.add(self._polyline(pts, style.EQUIPOTENTIAL_COLOR,
+                group.add(self._polyline(pts, self.p.equipotentials,
                                          WIDTHS["equipotentials"] * w, o))
             for (pos, text), level in zip(layer.labels, layer.label_levels, strict=True):
                 value = self._label(si_tex(text), pos, size=VALUE_SIZE,
-                                    color=style.EQUIPOTENTIAL_COLOR, opacity=o)
+                                    color=self.p.equipotentials, opacity=o)
                 value.fieldlab_level = level
                 labels.append(value)
         elif layer.kind == "forces":
             for arrow in layer.arrows:
                 if arrow.zero:
                     labels.append(self._label("F = 0", arrow.start + np.array(
-                        [0, 0.06 * self.c.region.size, 0]), color=style.FORCE_COLOR,
+                        [0, 0.06 * self.c.region.size, 0]), color=self.p.force,
                         opacity=o, away_from=self.map.one(arrow.start)))
                     continue
-                a = self._arrow(arrow.start, arrow.vector, style.FORCE_COLOR,
+                a = self._arrow(arrow.start, arrow.vector, self.p.force,
                                 WIDTHS["forces"] * w, o, tip=0.3 * w)
                 if a is not None:
                     group.add(a)
@@ -468,9 +471,9 @@ class _Builder:
                     e = self.map.one(arrow.start + comp)
                     # stroke only: set_opacity would also fill the dashes
                     group.add(m.DashedLine(s, e, stroke_width=WIDTHS["components"] * w,
-                                           color=style.FORCE_COLOR).set_stroke(opacity=o))
+                                           color=self.p.force).set_stroke(opacity=o))
                     tri = self._triangle(arrow.start + comp, comp,
-                                         0.18 * w, style.FORCE_COLOR, o)
+                                         0.18 * w, self.p.force, o)
                     if tri is not None:
                         group.add(tri)
                 tip = arrow.start + arrow.vector * 1.12
@@ -479,13 +482,13 @@ class _Builder:
                     extra = (w - 1) * 0.3 / 2 / self.c.region.scale
                     tip = tip + arrow.vector / np.linalg.norm(arrow.vector) * extra
                 labels.append(self._label(rf"\vec F_{{{arrow.name_tex}}}", tip,
-                                          color=style.FORCE_COLOR, opacity=o,
+                                          color=self.p.force, opacity=o,
                                           away_from=self.map.one(arrow.start)))
         elif layer.kind == "point":
             # the layer's opacity times the projection fade of a point outside the plane
             opacity = o * (style.PROJECTION_OPACITY if layer.faded else 1.0)
             group.add(m.Dot(self.map.one(layer.position), radius=0.05,
-                            color=style.POINT_COLOR).set_opacity(opacity))
+                            color=self.p.point).set_opacity(opacity))
             labels.append(self._point_label(layer, opacity))
         return group, labels
 
@@ -549,9 +552,9 @@ class _Builder:
     def legend(self):
         m = self.m
         rows = []
-        swatch_color = {"vectors": style.MAGNITUDE_RAMP[-1], "lines": style.LINE_COLOR,
-                        "equipotentials": style.EQUIPOTENTIAL_COLOR, "force": style.FORCE_COLOR,
-                        "point": style.POINT_COLOR}
+        swatch_color = {"vectors": self.p.magnitude_ramp[-1], "lines": self.p.lines,
+                        "equipotentials": self.p.equipotentials, "force": self.p.force,
+                        "point": self.p.point}
         k = self.k                  # the legend scales as a block (design D6)
         for entry in self.c.legend:
             text = self._legend_text(entry.parts)
@@ -559,10 +562,10 @@ class _Builder:
             w, o = entry.style.width, entry.style.opacity
             if entry.kind == "vectors":
                 swatch = m.Line(m.LEFT * 0.2 * k, m.RIGHT * 0.2 * k, stroke_width=6 * w)
-                swatch.set_color(m.color_gradient(list(style.MAGNITUDE_RAMP), 2))
+                swatch.set_color(m.color_gradient(list(self.p.magnitude_ramp), 2))
                 swatch.set_stroke(opacity=o)
             elif entry.kind == "point":
-                swatch = m.Dot(radius=0.06 * k, color=style.POINT_COLOR).set_opacity(o)
+                swatch = m.Dot(radius=0.06 * k, color=self.p.point).set_opacity(o)
             else:
                 swatch = m.Line(m.LEFT * 0.2 * k, m.RIGHT * 0.2 * k, stroke_width=6 * w,
                                 color=swatch_color[entry.kind]).set_stroke(opacity=o)
@@ -577,19 +580,20 @@ class _Builder:
         m = self.m
         size = LEGEND_SIZE * self.k
         max_width = min(LEGEND_MAX_WIDTH * self.k, LEGEND_MAX_FRAME * m.config.frame_width)
-        text = rich_text(parts, size)
+        text = rich_text(parts, size, self.p.text)
         if text.width <= max_width or any(kind != "text" for kind, _ in parts):
             return text
         words = " ".join(content for _, content in parts).split()
         lines, current = [], []
         for word in words:
             trial = [*current, word]
-            if current and rich_text([("text", " ".join(trial))], size).width > max_width:
+            if current and rich_text([("text", " ".join(trial))], size,
+                                     self.p.text).width > max_width:
                 lines.append(current)
                 trial = [word]
             current = trial
         lines.append(current)
-        rows = [rich_text([("text", " ".join(line))], size) for line in lines]
+        rows = [rich_text([("text", " ".join(line))], size, self.p.text) for line in lines]
         return m.VGroup(*rows).arrange(m.DOWN, aligned_edge=m.LEFT, buff=0.08 * self.k)
 
     # -- the plot around the title and legend (design D6) -----------------------------------------
@@ -726,11 +730,26 @@ class _Builder:
                     or b.get_top()[1] + pad < a.get_bottom()[1])
 
     # -- assembly ---------------------------------------------------------------------------------
+    def _set_background(self):
+        """The theme's background, whatever the Manim config says, so that ``scene_class()``
+        rendered by Manim itself and a refreshed window follow the theme too (design D2)."""
+        color = self.p.background
+        renderer = self.scene.renderer
+        if self.opengl:
+            renderer.background_color = color
+            return
+        camera, color = renderer.camera, self.m.ManimColor(color)
+        if color != camera.background_color:
+            camera.background_color = color
+            camera.init_background()
+            camera.reset()
+
     def build(self, animate: bool, set_camera: bool = True):
         """Add everything to the scene (``animate``: play the build-up, Cairo only).
         ``set_camera=False`` keeps the camera where it is (a refresh of an open window)."""
         m, scene = self.m, self.scene
         animate = animate and not self.opengl
+        self._set_background()
         if self.three_d and set_camera:
             phi, theta = self.c.camera
             if self.opengl:
@@ -754,7 +773,8 @@ class _Builder:
         layers = [self.layer(layer, look)
                   for layer, look in zip(self.c.layers, looks, strict=True)]
 
-        title = rich_text(self.c.title, TITLE_SIZE * self.k) if self.c.title else None
+        title = (rich_text(self.c.title, TITLE_SIZE * self.k, self.p.text) if self.c.title
+                 else None)
         if title is not None:
             # a large text size must not push the title out of the frame
             if title.width > m.config.frame_width - 2 * OVERLAY_EDGE:

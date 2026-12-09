@@ -6,6 +6,7 @@ Change them by assignment, for example::
     fieldlab.settings.formula_time_limit = 10    # seconds
     fieldlab.settings.alphabet = "latin"         # on-screen text in Serbian Latin
     fieldlab.settings.text_size = "large"        # larger text, for example on a projector
+    fieldlab.settings.theme = "print"            # dark on white, for exams and handouts
 """
 
 #: How long (in seconds) sympy may spend on one integral for a formula result (non-uniform
@@ -21,3 +22,8 @@ alphabet: str = "cyrillic"
 #: default) or "large", or a number from 0.5 to 3 that scales the medium size.
 #: ``System.view(text_size=...)`` overrides it for one view.
 text_size: str | float = "medium"
+
+#: Colours of every view: "screen" (light text and lines on black, the default) or "print"
+#: (white background, black text, darker colours; for exams and handouts).
+#: ``System.view(theme=...)`` overrides it for one view.
+theme: str = "screen"
