@@ -113,6 +113,12 @@ go, so after `view.forces(on=q1)` and `view.forces(on=q2)`, `view.remove("forces
 as the calls that made them (for example `forces(on=Q3)`). The list describes the layers; it is not
 always code to paste, because sources appear by name and points given with `at=` as a count.
 
+**Axes.** `s.view(axes=False)` draws the picture without axes: no axis lines, ticks, tick values or
+axis labels, in 3D and in a cross-section. Everything else, the legend and title included, stays.
+`view.axes = False` turns them off later and `view.axes = True` brings them back; `view.clear()`
+keeps the choice, and `print(view)` says "without axes" when they are off. In the window, the key
+`a` turns them off and on.
+
 ## Interactive window
 
 `view.window()` opens the view in a window that you can turn and zoom with the mouse, like
@@ -140,6 +146,7 @@ view.window()
 | middle or right drag | move the scene | move the plane |
 | scroll | zoom | zoom about the mouse |
 | `r` | back to the starting view | back to the starting view |
+| `a` | axes off and on | axes off and on |
 | `q` or the close button | close the window | close the window |
 
 The plane of a cross-section is never tilted. The title and legend stay where they are.
@@ -160,7 +167,9 @@ View of 3 sources in 3D, layers:
   equipotentials()
 In [5]: view.remove("field_lines")
 In [6]: refresh()      # the window without the field lines
-In [7]: exit()         # close the window (closing the window also ends the prompt)
+In [7]: view.axes = False
+In [8]: refresh()      # the window without axes (the key a does the same)
+In [9]: exit()         # close the window (closing the window also ends the prompt)
 ```
 
 VS Code's Run button runs the program in its terminal, so the prompt opens there too. In Jupyter

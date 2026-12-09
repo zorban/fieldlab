@@ -149,6 +149,7 @@ def _change_then_refresh(view, change):
         # OpenGL mobjects cannot be read after the window ends: count the rows now
         seen["legend"] = None if parts["legend"] is None else len(parts["legend"])
         seen["bodies"] = len(parts["bodies"])
+        seen["axes"] = len(parts["axes"]) + len(parts["axis_labels"]) + len(parts["ticks"])
         seen["after_camera"] = _state(scene)
 
     return seen, {2: act, 15: check}
@@ -177,10 +178,79 @@ def test_clear_then_refresh_leaves_the_bodies(fake_window):
     assert _same(seen["after_camera"], seen["camera"])
 
 
+# -- optional-axes (task 3.1) ---------------------------------------------------------------------
+def _axis_mobjects(scene):
+    parts = scene.fieldlab_parts
+    shown = set(map(id, scene.mobjects))
+    return sum(id(mob) in shown for mob in (*parts["axes"], *parts["axis_labels"],
+                                            *parts["ticks"]))
+
+
+@pytest.mark.parametrize("which", ["3d", "section"])
+def test_a_turns_the_axes_off_and_on(fake_window, which):
+    """system-view scenario "Axes off and on with a key": the camera stays, view.axes follows."""
+    view = problem_4()[2] if which == "3d" else dipole_section()
+    seen = {}
+
+    def turn(scene):
+        scene.on_mouse_drag(np.zeros(3), np.array([0.3, 0.1, 0]), 1, 0)
+        seen["axes_before"] = _axis_mobjects(scene)
+        seen["camera"] = _state(scene)
+
+    def press(key):
+        def act(scene):
+            scene.on_key_press(ord("a"), 0)
+            seen[key] = (_axis_mobjects(scene), view.axes, _state(scene))
+        return act
+
+    fake_window(frames=8, actions={1: turn, 3: press("off"), 5: press("on")})
+    view.window(prompt=False)
+    assert seen["axes_before"] > 0
+    count, axes, camera = seen["off"]
+    assert count == 0 and axes is False and _same(camera, seen["camera"])
+    count, axes, camera = seen["on"]
+    assert count == seen["axes_before"] and axes is True and _same(camera, seen["camera"])
+
+
+def test_axes_off_from_the_prompt_keeps_the_camera(fake_window):
+    """system-view scenario "Turning the axes off from the prompt"."""
+    _, _, view = problem_4()
+
+    def off(v):
+        v.axes = False
+
+    seen, actions = _change_then_refresh(view, off)
+    fake_window(frames=20, actions=actions)
+    view.window(prompt=False)
+    assert not seen["thread"].is_alive()
+    assert seen["axes"] == 0 and seen["kinds"] == ["lines", "forces"] and seen["bodies"] == 3
+    assert _same(seen["after_camera"], seen["camera"])
+
+
+def test_a_that_cannot_redraw_leaves_the_axes_setting(fake_window, capsys):
+    s, _, view = problem_4()
+    seen = {}
+
+    def press(scene):
+        s._entries.clear()          # the system can no longer be drawn
+        scene.on_key_press(ord("a"), 0)
+        seen["axes"] = _axis_mobjects(scene)
+
+    fake_window(frames=4, actions={2: press})
+    view.window(prompt=False)
+    assert view.axes is True and seen["axes"] > 0
+    assert "could not be redrawn" in capsys.readouterr().err
+
+
 def test_banner_says_how_to_remove_layers():
     text = win._banner()
     assert 'view.remove("field_lines")' in text and "view.clear()" in text
     assert "refresh()" in text and "exit()" in text
+
+
+def test_banner_says_how_to_hide_the_axes():
+    text = win._banner()
+    assert "view.axes = False" in text and "the key a" in text
 
 
 def test_r_restores_the_starting_3d_view(fake_window):

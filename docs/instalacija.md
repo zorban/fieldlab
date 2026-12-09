@@ -328,6 +328,12 @@ uklanja oba, a `view.forces(on=q1)` vraća jedan. `print(view)` ispisuje slojeve
 dodati, kao pozive koji su ih napravili (na primer `forces(on=Q3)`). Taj spisak opisuje slojeve, a
 nije uvek kod za kopiranje: izvori su navedeni po imenu, a tačke zadate sa `at=` kao broj tačaka.
 
+**Ose.** `s.view(axes=False)` crta sliku bez osa: bez linija osa, podeoka, brojeva na osama i
+oznaka osa, i u 3D prikazu i u preseku. Sve ostalo, i legenda i naslov, ostaje. `view.axes = False`
+ih kasnije isključi, a `view.axes = True` vrati; `view.clear()` ne menja ovaj izbor, a
+`print(view)` napiše "without axes" kada su ose isključene. U prozoru taster `a` isključuje i
+uključuje ose.
+
 ## Prozor sa mišem
 
 Umesto slike ili videa, `view.window()` otvara prozor u kome sistem okrećeš i uveličavaš mišem.
@@ -355,6 +361,7 @@ view.window()
 | vuci srednjim ili desnim tasterom | pomera sistem | pomera ravan |
 | točkić | uveličava i umanjuje | uveličava oko mesta gde je miš |
 | `r` | vraća početni pogled | vraća početni pogled |
+| `a` | isključuje i uključuje ose | isključuje i uključuje ose |
 | `q` ili ✕ na prozoru | zatvara prozor | zatvara prozor |
 
 Ravan preseka se nikad ne naginje. Naslov i legenda ostaju na mestu.
@@ -375,7 +382,9 @@ View of 3 sources in 3D, layers:
   equipotentials()
 In [5]: view.remove("field_lines")
 In [6]: refresh()      # prozor bez linija polja
-In [7]: exit()         # zatvara prozor (i zatvaranje prozora završava prompt)
+In [7]: view.axes = False
+In [8]: refresh()      # prozor bez osa (isto radi taster a)
+In [9]: exit()         # zatvara prozor (i zatvaranje prozora završava prompt)
 ```
 
 Prompt traži IPython: `pip install ipython` (u aktivnom okruženju; uz Jupyter je već

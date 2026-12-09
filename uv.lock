@@ -254,7 +254,7 @@ wheels = [
 
 [[package]]
 name = "fieldlab"
-version = "0.6.0.dev0"
+version = "0.7.0.dev0"
 source = { editable = "." }
 dependencies = [
     { name = "numpy" },

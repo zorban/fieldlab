@@ -240,11 +240,12 @@ class View:
     """
 
     def __init__(self, system, *, cross_section=None, region=None, legend: bool = True,
-                 labels: bool = True, alphabet: str | None = None,
+                 labels: bool = True, axes: bool = True, alphabet: str | None = None,
                  text_size: str | float | None = None):
         require_manim()
         self.system = system
         self._check_not_empty()
+        self._show_axes = _check_axes(axes)
         self.plane = None if cross_section is None else parse_plane(cross_section)
         self._region = None if region is None else explicit_region(region)
         self.legend = bool(legend)
@@ -259,6 +260,8 @@ class View:
         """The system it draws and its layers, as the calls that added them (design D3)."""
         n = len(self.system.sources)
         where = ("in 3D" if self.plane is None else f"in the cross-section {self.plane}")
+        if not self._show_axes:
+            where += " without axes"
         head = f"View of {n} source{'s' if n != 1 else ''} {where}"
         if not self.layers:
             return (f"{head}: no layers (add them with field_vectors(), field_lines(), "
@@ -281,6 +284,17 @@ class View:
     @text_size.setter
     def text_size(self, value: str | float) -> None:
         self._text_scale = style.text_scale(value)
+
+    @property
+    def axes(self) -> bool:
+        """Whether the axes are drawn (with their ticks, tick values and labels). Set it to
+        ``False`` to leave them out, for example ``view.axes = False`` and then ``refresh()`` in
+        the window's prompt (or the key ``a`` in the window)."""
+        return self._show_axes
+
+    @axes.setter
+    def axes(self, value: bool) -> None:
+        self._show_axes = _check_axes(value)
 
     def title(self, text: str) -> View:
         """Set the title shown at the top, exactly as written (Cyrillic or Latin); parts between
@@ -349,9 +363,11 @@ class View:
             styles.append(look)
             legend += [LegendEntry(e.parts, e.kind, look) for e in entries]
         unit = choose_unit(region.size)
+        axes = (_reach_past_point_arrows(self._axes(region, unit), layers, region)
+                if self._show_axes else [])
         return ComputedView(
             region=region, plane=self.plane, unit=unit,
-            axes=_reach_past_point_arrows(self._axes(region, unit), layers, region),
+            axes=axes,
             bodies=bodies, layers=layers, title=self._title_parts(unit),
             legend=legend if self.legend else [], labels=self.labels, camera=self._camera,
             alphabet=self.alphabet, text_scale=self._text_scale, layer_styles=styles,
@@ -681,6 +697,12 @@ class _Context:
 def _kind_names() -> str:
     names = [f'"{k}"' for k in LAYER_KINDS]
     return ", ".join(names[:-1]) + " or " + names[-1]
+
+
+def _check_axes(value) -> bool:
+    if not isinstance(value, bool):
+        raise InvalidInputError(f"axes must be True or False; got {value!r}")
+    return value
 
 
 def _layer_style(width, opacity) -> tuple[float, float]:

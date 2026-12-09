@@ -533,3 +533,49 @@ def test_heads_in_a_cross_section_are_single_triangles(tmp_path):
         assert not any(type(mob) is manim.VGroup for mob in lines)
 
     build(problem_4_every_head(cross_section="z=0"), tmp_path, check)
+
+
+# -- a view without axes (optional-axes D1, task 2.1) ---------------------------------------------
+def _without_axes(which):
+    from tests.viz.test_cairo_unchanged import dipole_section, problem_4_3d
+
+    return {"problem_4_3d": problem_4_3d, "dipole_section": dipole_section}[which](axes=False)
+
+
+@pytest.mark.parametrize("which", ["problem_4_3d", "dipole_section"])
+def test_a_view_without_axes(tmp_path, which):
+    import manim
+
+    def check(scene):
+        parts = scene.fieldlab_parts
+        assert len(parts["axes"]) == 0 and parts["axis_labels"] == [] and parts["ticks"] == []
+        assert len(parts["bodies"]) >= 2 and len(parts["body_labels"]) == len(parts["bodies"])
+        assert parts["legend"] is not None and len(parts["legend"]) > 0
+        assert all(len(group) for group, _ in parts["layers"])
+        if which == "dipole_section":
+            assert parts["title"] is not None
+        # the plot stays inside the frame and clear of the title and legend (design D1)
+        half_w, half_h = manim.config.frame_width / 2, manim.config.frame_height / 2
+        plot = [parts["bodies"], *parts["body_labels"],
+                *(lab for _, labs in parts["layers"] for lab in labs)]
+        if which == "dipole_section":
+            plot += [g for g, _ in parts["layers"]]
+        for mob in plot:
+            assert -half_w - 1e-6 <= mob.get_left()[0] and mob.get_right()[0] <= half_w + 1e-6
+            assert -half_h - 1e-6 <= mob.get_bottom()[1] and mob.get_top()[1] <= half_h + 1e-6
+        if which == "dipole_section":
+            overlay = [o for o in (parts["title"], parts["legend"]) if o is not None]
+            assert not any(_boxes_overlap(o, mob) for o in overlay for mob in plot)
+
+    build(_without_axes(which), tmp_path, check)
+
+
+def test_a_cleared_view_without_axes(tmp_path):
+    view = _without_axes("problem_4_3d").clear()
+
+    def check(scene):
+        parts = scene.fieldlab_parts
+        assert parts["layers"] == [] and len(parts["axes"]) == 0 and parts["ticks"] == []
+        assert len(parts["bodies"]) == 3 and len(parts["body_labels"]) == 3
+
+    build(view, tmp_path, check)

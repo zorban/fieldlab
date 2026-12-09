@@ -368,3 +368,33 @@ def test_an_empty_view_names_the_five_methods():
                    "point()"):
         assert method in text
     assert str(s.view()) == text
+
+
+# -- a view without axes (optional-axes, task 1.2) -------------------------------------------------
+def test_listing_a_view_without_axes():
+    s, _ = _problem_4()
+    view = s.view().field_lines()
+    view.axes = False
+    assert repr(view).splitlines() == ["View of 3 sources in 3D without axes, layers:",
+                                      "  field_lines()"]
+
+
+def test_a_cross_section_without_axes():
+    s, _ = _problem_4()
+    view = s.view(cross_section="z=0", axes=False).field_lines()
+    assert repr(view).splitlines()[0] == ("View of 3 sources in the cross-section z=0 without "
+                                          "axes, layers:")
+
+
+def test_an_empty_view_without_axes():
+    s, _ = _problem_4()
+    assert repr(s.view(axes=False)).startswith("View of 3 sources in 3D without axes: no layers")
+
+
+def test_clear_and_remove_keep_the_axes_off():
+    s, (_, _, q3) = _problem_4()
+    view = s.view(axes=False).field_lines().forces(on=q3)
+    view.remove("field_lines")
+    assert view.axes is False and view.compute().axes == []
+    view.clear()
+    assert view.axes is False and view.compute().axes == []

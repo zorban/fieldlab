@@ -354,11 +354,12 @@ the allowed words and range.
 `view.remove(kind)` SHALL remove every layer added by the layer method named `kind`, one of
 `"field_vectors"`, `"field_lines"`, `"equipotentials"`, `"forces"` and `"point"`, and keep the other
 layers in their order. `view.clear()` SHALL remove every layer. Both SHALL return the view so that
-calls can be chained, and SHALL leave the view's title, camera, text size, alphabet and legend
-setting as they were. A view whose layers were all removed SHALL still draw its bodies, axes and
-title, with no legend rows. Any other `kind` SHALL raise an error that lists the five names, and a
-`kind` of which the view has no layer SHALL raise an error that names the layers the view has (or
-says it has none); in both cases the view SHALL be left unchanged.
+calls can be chained, and SHALL leave the view's title, camera, text size, alphabet, legend setting
+and axes setting as they were. A view whose layers were all removed SHALL still draw its bodies and
+title, and its axes unless they are turned off, with no legend rows. Any other `kind` SHALL raise an
+error that lists the five names, and a `kind` of which the view has no layer SHALL raise an error
+that names the layers the view has (or says it has none); in both cases the view SHALL be left
+unchanged.
 
 #### Scenario: Replacing the field lines
 - **WHEN** a view of book problem 4 has `field_lines()` and `forces(on=q3)`, and the user calls
@@ -377,6 +378,10 @@ says it has none); in both cases the view SHALL be left unchanged.
 - **THEN** the picture shows the charges with their names, the axes and the title, and no lines and
   no legend
 
+#### Scenario: Clearing keeps the axes off
+- **WHEN** a view made with `axes=False` and field lines is cleared with `view.clear()` and shown
+- **THEN** the picture shows the charges with their names and no axes, and `view.axes` is `False`
+
 #### Scenario: A layer the view does not have
 - **WHEN** a view with field lines and forces gets `view.remove("equipotentials")`
 - **THEN** an error says that the view has no equipotentials and names its layers, field lines and
@@ -389,10 +394,11 @@ says it has none); in both cases the view SHALL be left unchanged.
 
 ### Requirement: A view lists its layers
 Printing a view, or typing it alone at a Python prompt, SHALL show which system it draws (a
-cross-section's plane, if any) and its layers in the order they were added, each written as the
-layer method's call with the arguments that differ from their defaults. Sources given to `forces`
-SHALL be written by their names, and a width that matches one of the words `"thin"`, `"normal"`
-and `"thick"` SHALL be shown as that word. A view without layers SHALL say that it has none.
+cross-section's plane, if any), whether it is drawn without axes, and its layers in the order they
+were added, each written as the layer method's call with the arguments that differ from their
+defaults. Sources given to `forces` SHALL be written by their names, and a width that matches one of
+the words `"thin"`, `"normal"` and `"thick"` SHALL be shown as that word. A view without layers SHALL
+say that it has none. A view with axes SHALL be listed as before this change.
 
 #### Scenario: Listing a view in the prompt
 - **WHEN** a view of book problem 4 has `field_lines(width="thin", opacity=0.5)` and
@@ -402,6 +408,12 @@ and `"thick"` SHALL be shown as that word. A view without layers SHALL say that 
 #### Scenario: An empty view
 - **WHEN** a user prints a view right after `view.clear()`
 - **THEN** the output says the view has no layers and names the methods that add them
+
+#### Scenario: A view without axes
+- **WHEN** a user sets `view.axes = False` on a 3D view of book problem 4 with field lines and
+  prints it
+- **THEN** the first line says the view of 3 sources is in 3D without axes, and `field_lines()`
+  follows
 
 ### Requirement: Arrowheads in 3D
 In a 3D view, every arrowhead SHALL stay readable from any camera angle. This covers field vectors,

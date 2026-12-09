@@ -201,3 +201,18 @@ def test_heads_are_crossed_under_opengl(tmp_path):
 
     frame = render_opengl(problem_4().field_vectors(at=[(0, A, 0)]), tmp_path, check)
     assert _bright(frame) > 0
+
+
+@pytest.mark.parametrize("make", [problem_4, dipole_section], ids=["3d", "section"])
+def test_without_axes_under_opengl(make, tmp_path):
+    """optional-axes task 2.2: no axis mobjects, the names and overlay as with axes."""
+    def check(scene):
+        parts = scene.fieldlab_parts
+        assert len(parts["axes"]) == 0 and parts["axis_labels"] == [] and parts["ticks"] == []
+        assert parts["body_labels"] and parts["legend"] in scene.mobjects
+        assert all(lab in scene.mobjects for lab in parts["body_labels"])
+        if make is dipole_section:
+            assert parts["title"] in scene.mobjects
+
+    frame = render_opengl(make(axes=False), tmp_path, check)
+    assert _bright(frame) > 0

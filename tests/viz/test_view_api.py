@@ -86,6 +86,46 @@ def test_legend_off():
     assert s.view(legend=False).compute().legend == []
 
 
+def test_axes_off_and_on():
+    """optional-axes D1, D2: no axes when off, in 3D and in a cross-section; the setter changes
+    later computes."""
+    s, _ = problem_4()
+    assert len(s.view().compute().axes) == 3
+    assert len(s.view(cross_section="z=0").compute().axes) == 2
+    assert s.view(axes=False).compute().axes == []
+    view = s.view()
+    assert view.axes is True
+    view.axes = False
+    assert view.axes is False and view.compute().axes == []
+    view.axes = True
+    assert len(view.compute().axes) == 3
+
+
+def test_cross_section_without_axes_keeps_its_title():
+    s, _ = problem_4()
+    c = s.view(cross_section="z=0", axes=False).compute()
+    assert c.axes == [] and c.title == s.view(cross_section="z=0").compute().title
+
+
+def test_axes_off_with_arrows_at_points():
+    """The arrows at points would lengthen an axis; without axes there is none to lengthen."""
+    s, _ = problem_4()
+    c = s.view(axes=False).field_vectors(at=[(0, -A, 0)]).compute()
+    assert c.axes == [] and len(c.layers) == 1
+
+
+@pytest.mark.parametrize("wrong", ["no", 0, 1, None])
+def test_wrong_axes_value(wrong):
+    s, _ = problem_4()
+    with pytest.raises(InvalidInputError, match="axes must be True or False"):
+        s.view(axes=wrong)
+    for start in (True, False):
+        view = s.view(axes=start)
+        with pytest.raises(InvalidInputError, match="axes must be True or False"):
+            view.axes = wrong
+        assert view.axes is start
+
+
 def test_text_size_argument_setting_and_setter(monkeypatch):
     s, _ = problem_4()
     assert s.view().text_size == 1.0 and s.view().compute().text_scale == 1.0
