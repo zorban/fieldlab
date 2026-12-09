@@ -171,3 +171,33 @@ def test_half_transparent_layers_under_opengl(tmp_path):
     assert changed.sum() > 500               # the lines and values changed, not just a few pixels
     assert light[drawn].mean() < 0.85 * opaque[drawn].mean()
     assert light[changed].max(axis=1).mean() < opaque[changed].max(axis=1).mean()
+
+
+def test_heads_are_crossed_under_opengl(tmp_path):
+    """Crossed arrowheads (crossed-arrowheads D2) under OpenGL: each arrow of the field vectors
+    and the forces, and each component's head, has two triangles with one tip, across each
+    other."""
+    import manim
+
+    from tests.viz.test_look import _apex_and_base
+
+    def check(scene):
+        heads, expected = 0, 0
+        for layer, (group, _) in zip(scene.fieldlab_view.layers, scene.fieldlab_parts["layers"],
+                                     strict=True):
+            if layer.kind not in ("vectors", "forces"):
+                continue
+            expected += len(layer.starts) if layer.kind == "vectors" else sum(
+                1 + len(a.components) for a in layer.arrows if not a.zero)
+            for mob in group:
+                if isinstance(mob, manim.Arrow) or (isinstance(mob, manim.VGroup) and all(
+                        isinstance(t, manim.Polygram) for t in mob)):
+                    assert len(mob.submobjects) == 2
+                    (t1, b1, c1), (t2, b2, c2) = map(_apex_and_base, mob.submobjects)
+                    assert np.allclose(t1, t2, atol=1e-6)
+                    assert abs((b1 - c1) @ (b2 - c2)) < 1e-6
+                    heads += 1
+        assert heads == expected >= 3          # A's arrow, F on Q3 and its component(s)
+
+    frame = render_opengl(problem_4().field_vectors(at=[(0, A, 0)]), tmp_path, check)
+    assert _bright(frame) > 0

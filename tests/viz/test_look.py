@@ -370,3 +370,166 @@ def test_point_label_without_an_arrow_stays_where_it_was(tmp_path):
     offset = build(view, tmp_path, check)
     assert offset[0] > 0 and offset[1] > 0          # up and to the right, as before
     assert offset[0] == pytest.approx(offset[1], rel=0.05)
+
+
+# -- crossed arrowheads in 3D (crossed-arrowheads D1–D3) -------------------------------------------
+def problem_4_every_head(**options):
+    """Book problem 4 with every kind of arrowhead: an arrow at a point, a force with its
+    components, field lines (and the axes)."""
+    a = 0.2 * m
+    s = System()
+    s.add(PointCharge(20e-12, at=(-a, 0, 0), name="Q1"))
+    s.add(PointCharge(20e-12, at=(a, 0, 0), name="Q2"))
+    q3 = s.add(PointCharge(-50e-12, at=(0, 2 * a, 0), name="Q3"))
+    return (s.view(**options).field_lines().forces(on=q3, components=True)
+            .field_vectors(at=[(0, a, 0)]))
+
+
+def _heads(scene):
+    """Every arrowhead as the list of its triangles, by kind, and how many heads each kind has
+    (from the computed view, so a head that is missed fails the test)."""
+    import manim
+
+    def triangles(mob):
+        if isinstance(mob, manim.Arrow):
+            return list(mob.submobjects)
+        if isinstance(mob, manim.Polygram):
+            return [mob]
+        if isinstance(mob, manim.VGroup) and all(isinstance(t, manim.Polygram) for t in mob):
+            return list(mob)
+        return None
+
+    heads, expected = {}, {}
+    groups = {"axes": scene.fieldlab_parts["axes"]}
+    present = {layer.kind for layer in scene.fieldlab_view.layers}
+    for kind in present & {"vectors", "lines", "forces"}:
+        layer, group, _ = _layer(scene, kind)
+        groups[kind] = group
+        if kind == "vectors":
+            expected[kind] = len(layer.starts)
+        elif kind == "lines":
+            expected[kind] = len(layer.arrows)
+        else:
+            expected[kind] = sum(1 + len(a.components) for a in layer.arrows if not a.zero)
+    expected["axes"] = len(scene.fieldlab_view.axes)
+    for kind, group in groups.items():
+        heads[kind] = [t for t in map(triangles, group) if t is not None]
+    return heads, expected
+
+
+def _apex_and_base(tri):
+    """A head's tip and its two base corners: the tip is opposite the shortest side."""
+    v = np.asarray(tri.get_vertices(), dtype=float)[:3]
+    sides = [np.linalg.norm(v[(i + 1) % 3] - v[(i + 2) % 3]) for i in range(3)]
+    i = int(np.argmin(sides))
+    return v[i], v[(i + 1) % 3], v[(i + 2) % 3]
+
+
+def _width_ratio(triangles, project):
+    """The projected width of a head across its projected axis, over its face-on width.
+    ``project`` maps scene points to 2D; the face-on width is the first triangle's base, at the
+    scale ``project`` gives a segment through the tip seen face-on (its ``scale`` attribute)."""
+    apex, b1, b2 = _apex_and_base(triangles[0])
+    corners = np.vstack([np.vstack(_apex_and_base(t)) for t in triangles])
+    xy = project(np.vstack([apex, (b1 + b2) / 2, corners]))
+    axis = xy[0] - xy[1]
+    axis /= np.linalg.norm(axis)
+    across = np.array([-axis[1], axis[0]])
+    w = xy[2:] @ across
+    return (w.max() - w.min()) / (np.linalg.norm(b1 - b2) * project.scale(apex))
+
+
+def _orthographic(v):
+    """Projection along the unit direction ``v`` onto the plane perpendicular to it."""
+    e1 = np.cross(v, [0.0, 0, 1] if abs(v[2]) < 0.9 else [1.0, 0, 0])
+    e1 /= np.linalg.norm(e1)
+    e2 = np.cross(v, e1)
+
+    def project(points):
+        return np.asarray(points) @ np.array([e1, e2]).T
+
+    project.scale = lambda _: 1.0
+    return project
+
+
+def _fibonacci_sphere(n=200):
+    k = np.arange(n) + 0.5
+    z = 1 - 2 * k / n
+    phi = np.pi * (1 + 5 ** 0.5) * k
+    r = np.sqrt(1 - z ** 2)
+    return np.column_stack([r * np.cos(phi), r * np.sin(phi), z])
+
+
+@pytest.mark.parametrize("which", ["problem_4", "along_1_1_0"])
+def test_every_head_in_3d_is_crossed_and_readable_from_every_side(tmp_path, which):
+    view = problem_4_every_head() if which == "problem_4" else one_charge_and_m()[0]
+    directions = [_orthographic(v) for v in _fibonacci_sphere()]
+
+    def check(scene):
+        heads, expected = _heads(scene)
+        kinds = ("vectors", "lines", "forces", "axes") if which == "problem_4" else ("vectors",)
+        for kind in kinds:
+            assert len(heads[kind]) == expected[kind] > 0, kind
+            for head in heads[kind]:
+                assert len(head) == 2, kind
+                (t1, b1, c1), (t2, b2, c2) = map(_apex_and_base, head)
+                axis = t1 - (b1 + c1) / 2
+                w1, w2 = (b1 - c1) / np.linalg.norm(b1 - c1), (b2 - c2) / np.linalg.norm(b2 - c2)
+                scale = np.linalg.norm(axis)
+                # the same tip and axis, and widths across each other and the arrow
+                assert np.linalg.norm(t1 - t2) < 1e-6 * scale + 1e-9
+                assert np.linalg.norm((b1 + c1) / 2 - (b2 + c2) / 2) < 1e-6 * scale + 1e-9
+                assert abs(w1 @ w2) < 1e-6
+                assert abs(w1 @ axis) < 1e-6 * scale and abs(w2 @ axis) < 1e-6 * scale
+                assert np.linalg.norm(b1 - c1) == pytest.approx(np.linalg.norm(b2 - c2))
+                crossed = [_width_ratio(head, p) for p in directions]
+                single = [_width_ratio(head[:1], p) for p in directions]
+                assert min(crossed) >= 0.70, kind
+                assert min(single) < 0.70          # one triangle alone fails: the test means it
+        if which == "along_1_1_0":
+            (arrow,) = _layer(scene, "vectors")[1]
+            d = arrow.get_end() - arrow.get_start()
+            assert d[2] == pytest.approx(0, abs=1e-9) and d[0] == pytest.approx(d[1])
+
+    build(view, tmp_path, check)
+
+
+def test_head_at_m_in_009_is_wide_with_the_starting_camera(tmp_path):
+    from fieldlab.viz.scene import FOCAL_DISTANCE
+
+    def check(scene):
+        builder = scene.fieldlab_builder
+        _, (arrow,), _ = _layer(scene, "vectors")
+
+        def project(points):
+            return builder._project(points)
+
+        def scale(p):
+            depth = (builder._rotation() @ p)[2]
+            return FOCAL_DISTANCE / (FOCAL_DISTANCE - depth)
+
+        project.scale = scale
+        assert len(arrow.submobjects) == 2
+        return _width_ratio(arrow.submobjects, project), _width_ratio(arrow.submobjects[:1],
+                                                                       project)
+
+    crossed, single = build(_view_009(), tmp_path, check)
+    assert crossed >= 0.70
+    assert single < crossed                 # the flat head alone is seen nearly edge-on
+
+
+def test_heads_in_a_cross_section_are_single_triangles(tmp_path):
+    import manim
+
+    def check(scene):
+        heads, expected = _heads(scene)
+        for kind in ("vectors", "lines", "forces", "axes"):
+            assert len(heads[kind]) == expected[kind] > 0, kind
+            for head in heads[kind]:
+                assert len(head) == 1, kind
+        # field-line heads are plain triangles, as before (not a group of one)
+        _, lines, _ = _layer(scene, "lines")
+        assert any(type(mob) is manim.Polygon for mob in lines)
+        assert not any(type(mob) is manim.VGroup for mob in lines)
+
+    build(problem_4_every_head(cross_section="z=0"), tmp_path, check)

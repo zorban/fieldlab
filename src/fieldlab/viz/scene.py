@@ -281,7 +281,17 @@ class _Builder:
         tip, back = p + d * length / 2, p - d * length / 2
         tri = self.m.Polygon(tip, back + w * length / 3, back - w * length / 3,
                              stroke_width=0, fill_color=color, fill_opacity=opacity)
-        return tri
+        if not self.three_d:
+            return tri
+        return self._crossed(self.m.VGroup(tri), tri, d, p)
+
+    def _crossed(self, mob, head, direction, about):
+        """In 3D, add to ``mob`` a copy of the flat ``head`` turned 90° about ``direction``
+        through ``about``: from any camera angle one of the two is seen at least about 70% as
+        wide as face-on (crossed-arrowheads D1). A cross-section keeps one triangle."""
+        if self.three_d:
+            mob.add(head.copy().rotate(np.pi / 2, axis=direction, about_point=about))
+        return mob
 
     def _arrow(self, start, vector, color, width, opacity=1.0, tip=0.18):
         """An arrow with a tip ``tip`` long (scene units), at most half the arrow's length."""
@@ -290,10 +300,11 @@ class _Builder:
         if length == 0:
             return None
         # Manim also caps a tip at its default length (0.35); a thick layer may need more
-        return self.m.Arrow(s, e, buff=0, stroke_width=width, color=color,
-                            tip_length=max(ARROW_TIP_LENGTH, tip),
-                            max_tip_length_to_length_ratio=min(0.5, tip / length),
-                            max_stroke_width_to_length_ratio=1e3).set_opacity(opacity)
+        arrow = self.m.Arrow(s, e, buff=0, stroke_width=width, color=color,
+                             tip_length=max(ARROW_TIP_LENGTH, tip),
+                             max_tip_length_to_length_ratio=min(0.5, tip / length),
+                             max_stroke_width_to_length_ratio=1e3)
+        return self._crossed(arrow, arrow.get_tip(), e - s, e).set_opacity(opacity)
 
     # -- parts ------------------------------------------------------------------------------------
     def axes(self):
@@ -305,8 +316,10 @@ class _Builder:
             a = origin.copy()
             b = origin.copy()
             a[axis.index], b[axis.index] = axis.lo, axis.hi
-            group.add(m.Arrow(self.map.one(a), self.map.one(b), buff=0, stroke_width=2,
-                              color=style.AXES_COLOR, max_tip_length_to_length_ratio=0.03))
+            start, end = self.map.one(a), self.map.one(b)
+            arrow = m.Arrow(start, end, buff=0, stroke_width=2, color=style.AXES_COLOR,
+                            max_tip_length_to_length_ratio=0.03)
+            group.add(self._crossed(arrow, arrow.get_tip(), end - start, end))
             for t, text in zip(axis.ticks, axis.tick_labels, strict=True):
                 p = origin.copy()
                 p[axis.index] = t
