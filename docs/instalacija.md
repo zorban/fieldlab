@@ -344,6 +344,12 @@ ostavi mesta za legendu, pa može biti nacrtana malo veća.
 prozoru taster `n` isključuje i uključuje imena. Imena obeleženih tačaka, oznake sila i vrednosti
 potencijala pripadaju svojim slojevima i ostaju.
 
+**Naslov.** `s.view(show_title=False)` crta sliku bez naslova, i onog zadatog sa `view.title(...)`
+i podrazumevanog naslova preseka. `view.show_title = False` i `view.show_title = True` ga kasnije
+isključe i uključe, a tekst naslova se pamti; `print(view)` tada napiše "without title", a u
+prozoru taster `t` isključuje i uključuje naslov. (Ime nije `title`, jer `view.title("...")`
+zadaje tekst.)
+
 **Slike za ispit.** Slike su napravljene za ekran: svetlo na crnom. `s.view(theme="print")` crta
 istu sliku za papir: bela pozadina, crn tekst i oznake, tamnosive ose, a linije polja,
 ekvipotencijale, vektori i sile u tamnijim bojama koje se dobro vide na belom. Pozitivna
@@ -395,6 +401,7 @@ view.window()
 | `a` | isključuje i uključuje ose | isključuje i uključuje ose |
 | `l` | isključuje i uključuje legendu | isključuje i uključuje legendu |
 | `n` | isključuje i uključuje imena tela | isključuje i uključuje imena tela |
+| `t` | isključuje i uključuje naslov | isključuje i uključuje naslov |
 | `q` ili ✕ na prozoru | zatvara prozor | zatvara prozor |
 
 Ravan preseka se nikad ne naginje. Naslov i legenda ostaju na mestu.

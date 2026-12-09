@@ -433,6 +433,25 @@ def test_clear_keeps_the_names_off():
     assert repr(view).startswith("View of 3 sources in 3D without names: no layers")
 
 
+# -- a view without title (title-toggle, task 1.2) ------------------------------------------------
+def test_listing_a_view_without_title():
+    """visual-layers scenario "A view without title"."""
+    s = _dipole()
+    view = s.view(cross_section="z=0").field_lines()
+    view.show_title = False
+    assert repr(view).splitlines()[0] == ("View of 2 sources in the cross-section z=0 without "
+                                          "title, layers:")
+    view.axes = view.legend = view.labels = False
+    assert repr(view).splitlines()[0] == ("View of 2 sources in the cross-section z=0 without "
+                                          "axes, legend, names or title, layers:")
+
+
+def test_clear_keeps_the_title_off():
+    s = _dipole()
+    view = s.view(cross_section="z=0", show_title=False).title("Dipol").field_lines().clear()
+    assert view.show_title is False and view.compute().title is None
+
+
 def test_clear_and_remove_keep_the_axes_off():
     s, (_, _, q3) = _problem_4()
     view = s.view(axes=False).field_lines().forces(on=q3)

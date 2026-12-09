@@ -121,6 +121,36 @@ def test_wrong_labels_value(wrong):
         assert view.labels is start
 
 
+def test_title_off_and_back():
+    """title-toggle D1, system-view scenarios "Title off and back" and "Default title off"."""
+    s, _ = problem_4()
+    assert s.view(cross_section="z=0").compute().title is not None
+    assert s.view(cross_section="z=0", show_title=False).compute().title is None
+    view = s.view(cross_section="z=0").title("Dipol")
+    shown = view.compute().title
+    view.show_title = False
+    assert view.show_title is False and view.compute().title is None
+    view.show_title = True
+    assert view.compute().title == shown
+    view.show_title = False
+    view.title("Novi naslov")           # set while hidden, shown once turned on
+    assert view.compute().title is None
+    view.show_title = True
+    assert view.compute().title != shown and view.compute().title is not None
+
+
+@pytest.mark.parametrize("wrong", ["off", 0, 1, None])
+def test_wrong_show_title_value(wrong):
+    s, _ = problem_4()
+    with pytest.raises(InvalidInputError, match="show_title must be True or False"):
+        s.view(show_title=wrong)
+    for start in (True, False):
+        view = s.view(show_title=start)
+        with pytest.raises(InvalidInputError, match="show_title must be True or False"):
+            view.show_title = wrong
+        assert view.show_title is start
+
+
 @pytest.mark.parametrize("wrong", ["off", 0, 1, None])
 def test_wrong_legend_value(wrong):
     """system-view scenario "Not a switch"."""

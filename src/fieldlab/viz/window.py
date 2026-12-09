@@ -106,7 +106,8 @@ def restore_camera(camera, state) -> None:
 
 
 #: The window's keys that turn a part of the picture off and on, and the view's switch for it.
-_KEY_SWITCHES = {ord("a"): "axes", ord("l"): "legend", ord("n"): "labels"}
+_KEY_SWITCHES = {ord("a"): "axes", ord("l"): "legend", ord("n"): "labels",
+                 ord("t"): "show_title"}
 
 
 # -- the scene -------------------------------------------------------------------------------------
@@ -153,9 +154,9 @@ def _window_scene_class(view, session: _Session, on_start):
             super().on_key_press(symbol, modifiers)
 
         def _toggle(self, name):
-            """Turn ``view.axes``, ``view.legend`` or ``view.labels`` off or on and redraw
-            (optional-axes D3, legend-toggle D2, labels-toggle D2), so the prompt, a later
-            refresh() and show() agree with the window."""
+            """Turn ``view.axes``, ``view.legend``, ``view.labels`` or ``view.show_title`` off
+            or on and redraw (optional-axes D3, legend-toggle D2, labels-toggle D2, title-toggle
+            D2), so the prompt, a later refresh() and show() agree with the window."""
             before = getattr(view, name)
             setattr(view, name, not before)
             try:
@@ -316,8 +317,9 @@ def _banner() -> str:
     return ("FieldLab: the window is open. Your variables and `view` are here. Change them, or "
             'add and remove layers (view.field_lines(), view.remove("field_lines"), '
             "view.clear()), then refresh() redraws the window. view.axes = False, "
-            "view.legend = False and view.labels = False (or the keys a, l and n in the window) "
-            "hide the axes, the legend and the names. exit() closes it.")
+            "view.legend = False, view.labels = False and view.show_title = False (or the keys "
+            "a, l, n and t in the window) hide the axes, the legend, the names and the title. "
+            "exit() closes it.")
 
 
 # -- entry point -----------------------------------------------------------------------------------

@@ -129,6 +129,12 @@ and `view.labels = True` turn them off and on later: `print(view)` says "without
 the window the key `n` turns them off and on. Names of marked points, force labels and potential
 values belong to their layers and stay.
 
+**Title.** `s.view(show_title=False)` draws the picture without its title, the one set with
+`view.title(...)` or a cross-section's default one. `view.show_title = False` and
+`view.show_title = True` turn it off and on later and keep its text; `print(view)` says "without
+title", and in the window the key `t` turns it off and on. (The name is not `title`, because
+`view.title("...")` sets the text.)
+
 **Pictures for exams.** The pictures are drawn for a screen, light on black. `s.view(theme="print")`
 draws the same picture for paper: a white background, black text and names, dark grey axes, and
 darker colours for the field lines, equipotentials, vectors and forces, readable on white even at
@@ -181,6 +187,7 @@ view.window()
 | `a` | axes off and on | axes off and on |
 | `l` | legend off and on | legend off and on |
 | `n` | names of the bodies off and on | names of the bodies off and on |
+| `t` | title off and on | title off and on |
 | `q` or the close button | close the window | close the window |
 
 The plane of a cross-section is never tilted. The title and legend stay where they are.

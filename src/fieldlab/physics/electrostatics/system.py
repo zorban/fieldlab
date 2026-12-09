@@ -291,7 +291,7 @@ class System:
 
     # -- drawing ----------------------------------------------------------------------------------
     def view(self, cross_section=None, *, region=None, legend: bool = True, labels: bool = True,
-             axes: bool = True, alphabet: str | None = None,
+             axes: bool = True, show_title: bool = True, alphabet: str | None = None,
              text_size: str | float | None = None, theme: str | None = None):
         """A drawing of this system (needs the ``viz`` extra: Manim CE, ffmpeg and LaTeX).
 
@@ -312,8 +312,8 @@ class System:
         ``cross_section`` is a plane such as ``"z=0"`` or ``("y", h)``. ``region`` is
         ``((x1, x2), (y1, y2), (z1, z2))`` in metres (default: fitted to the system).
         ``legend`` and ``labels`` turn the legend and the body names on or off, and
-        ``axes=False`` draws no axes (``view.legend``, ``view.labels`` and
-        ``view.axes`` change them later).
+        ``axes=False`` draws no axes, ``show_title=False`` no title (``view.legend``,
+        ``view.labels``, ``view.axes`` and ``view.show_title`` change them later).
         On-screen words are in Serbian Cyrillic; ``alphabet="latin"`` (or
         ``fieldlab.settings.alphabet``) switches them to Serbian Latin. Names and formulas always
         use Latin letters.
@@ -325,8 +325,8 @@ class System:
         from fieldlab.viz.view import View  # imported here: calculations never load manim
 
         return View(self, cross_section=cross_section, region=region, legend=legend,
-                    labels=labels, axes=axes, alphabet=alphabet, text_size=text_size,
-                    theme=theme)
+                    labels=labels, axes=axes, show_title=show_title, alphabet=alphabet,
+                    text_size=text_size, theme=theme)
 
     def __repr__(self) -> str:
         names = ", ".join(n for _, n in self._entries) or "empty"

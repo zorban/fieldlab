@@ -362,6 +362,53 @@ def test_n_that_cannot_redraw_leaves_the_names_setting(fake_window, capsys):
     assert "could not be redrawn" in capsys.readouterr().err
 
 
+# -- title-toggle (task 2.1) ----------------------------------------------------------------------
+def _title_shown(scene):
+    title = scene.fieldlab_parts["title"]
+    return title is not None and any(mob is title for mob in scene.mobjects)
+
+
+def test_t_turns_the_title_off_and_on(fake_window):
+    """system-view scenario "Title off and on with a key": the camera stays, view.show_title
+    follows."""
+    view = dipole_section()
+    seen = {}
+
+    def drag(scene):
+        scene.on_mouse_drag(np.zeros(3), np.array([0.3, 0.1, 0]), 1, 0)
+        seen["before"] = _title_shown(scene)
+        seen["camera"] = _state(scene)
+
+    def press(key):
+        def act(scene):
+            scene.on_key_press(ord("t"), 0)
+            seen[key] = (_title_shown(scene), view.show_title, _state(scene))
+        return act
+
+    fake_window(frames=8, actions={1: drag, 3: press("off"), 5: press("on")})
+    view.window(prompt=False)
+    assert seen["before"] is True
+    shown, on, camera = seen["off"]
+    assert not shown and on is False and _same(camera, seen["camera"])
+    shown, on, camera = seen["on"]
+    assert shown and on is True and _same(camera, seen["camera"])
+
+
+def test_t_that_cannot_redraw_leaves_the_title_setting(fake_window, capsys):
+    view = dipole_section()
+    seen = {}
+
+    def press(scene):
+        view.system._entries.clear()          # the system can no longer be drawn
+        scene.on_key_press(ord("t"), 0)
+        seen["shown"] = _title_shown(scene)
+
+    fake_window(frames=4, actions={2: press})
+    view.window(prompt=False)
+    assert view.show_title is True and seen["shown"]
+    assert "could not be redrawn" in capsys.readouterr().err
+
+
 def test_banner_says_how_to_remove_layers():
     text = win._banner()
     assert 'view.remove("field_lines")' in text and "view.clear()" in text
@@ -371,7 +418,8 @@ def test_banner_says_how_to_remove_layers():
 def test_banner_says_how_to_hide_the_axes_and_legend():
     text = win._banner()
     assert "view.axes = False" in text and "view.legend = False" in text
-    assert "view.labels = False" in text and "the keys a, l and n" in text
+    assert "view.labels = False" in text and "view.show_title = False" in text
+    assert "the keys a, l, n and t" in text
 
 
 def test_r_restores_the_starting_3d_view(fake_window):

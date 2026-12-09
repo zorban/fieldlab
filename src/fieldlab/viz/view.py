@@ -249,14 +249,16 @@ class View:
     """
 
     def __init__(self, system, *, cross_section=None, region=None, legend: bool = True,
-                 labels: bool = True, axes: bool = True, alphabet: str | None = None,
-                 text_size: str | float | None = None, theme: str | None = None):
+                 labels: bool = True, axes: bool = True, show_title: bool = True,
+                 alphabet: str | None = None, text_size: str | float | None = None,
+                 theme: str | None = None):
         require_manim()
         self.system = system
         self._check_not_empty()
         self._show_axes = _check_switch("axes", axes)
         self._show_legend = _check_switch("legend", legend)
         self._show_labels = _check_switch("labels", labels)
+        self._show_title = _check_switch("show_title", show_title)
         self.plane = None if cross_section is None else parse_plane(cross_section)
         self._region = None if region is None else explicit_region(region)
         self.alphabet = style.resolve_alphabet(alphabet)
@@ -272,7 +274,8 @@ class View:
         where = ("in 3D" if self.plane is None else f"in the cross-section {self.plane}")
         missing = [name for name, shown in (("axes", self._show_axes),
                                             ("legend", self._show_legend),
-                                            ("names", self._show_labels)) if not shown]
+                                            ("names", self._show_labels),
+                                            ("title", self._show_title)) if not shown]
         if missing:
             where += " without " + " or ".join([", ".join(missing[:-1]), missing[-1]]
                                                if len(missing) > 1 else missing)
@@ -341,6 +344,18 @@ class View:
     @labels.setter
     def labels(self, value: bool) -> None:
         self._show_labels = _check_switch("labels", value)
+
+    @property
+    def show_title(self) -> bool:
+        """Whether the title is drawn (the one set with ``title(...)``, or a cross-section's
+        default one). Turning it off keeps the text, so turning it on shows the same title again:
+        ``view.show_title = False`` and then ``refresh()`` in the window's prompt (or the key
+        ``t`` in the window)."""
+        return self._show_title
+
+    @show_title.setter
+    def show_title(self, value: bool) -> None:
+        self._show_title = _check_switch("show_title", value)
 
     def title(self, text: str) -> View:
         """Set the title shown at the top, exactly as written (Cyrillic or Latin); parts between
@@ -414,7 +429,8 @@ class View:
         return ComputedView(
             region=region, plane=self.plane, unit=unit,
             axes=axes,
-            bodies=bodies, layers=layers, title=self._title_parts(unit),
+            bodies=bodies, layers=layers,
+            title=self._title_parts(unit) if self._show_title else None,
             legend=legend if self.legend else [], labels=self.labels, camera=self._camera,
             alphabet=self.alphabet, text_scale=self._text_scale, layer_styles=styles,
             palette=style.THEMES[self._theme],
@@ -761,7 +777,8 @@ def _kind_names() -> str:
 
 
 def _check_switch(name: str, value) -> bool:
-    """An on/off option (``axes``, ``legend``, ``labels``): only ``True`` or ``False``."""
+    """An on/off option (``axes``, ``legend``, ``labels``, ``show_title``): only ``True`` or
+    ``False``."""
     if not isinstance(value, bool):
         raise InvalidInputError(f"{name} must be True or False; got {value!r}")
     return value
