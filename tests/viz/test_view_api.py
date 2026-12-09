@@ -86,6 +86,30 @@ def test_legend_off():
     assert s.view(legend=False).compute().legend == []
 
 
+def test_legend_off_and_on_later():
+    """legend-toggle D1, system-view scenario "Legend off later"."""
+    s, q3 = problem_4()
+    view = s.view().field_lines().forces(on=q3)
+    assert view.legend is True and len(view.compute().legend) == 2
+    view.legend = False
+    assert view.legend is False and view.compute().legend == []
+    view.legend = True
+    assert len(view.compute().legend) == 2
+
+
+@pytest.mark.parametrize("wrong", ["off", 0, 1, None])
+def test_wrong_legend_value(wrong):
+    """system-view scenario "Not a switch"."""
+    s, _ = problem_4()
+    with pytest.raises(InvalidInputError, match="legend must be True or False"):
+        s.view(legend=wrong)
+    for start in (True, False):
+        view = s.view(legend=start)
+        with pytest.raises(InvalidInputError, match="legend must be True or False"):
+            view.legend = wrong
+        assert view.legend is start
+
+
 def test_axes_off_and_on():
     """optional-axes D1, D2: no axes when off, in 3D and in a cross-section; the setter changes
     later computes."""

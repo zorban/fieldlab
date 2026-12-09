@@ -334,6 +334,11 @@ ih kasnije isključi, a `view.axes = True` vrati; `view.clear()` ne menja ovaj i
 `print(view)` napiše "without axes" kada su ose isključene. U prozoru taster `a` isključuje i
 uključuje ose.
 
+**Legenda.** `s.view(legend=False)` crta sliku bez legende, a `view.legend = False` i
+`view.legend = True` je kasnije isključe i uključe, kao i ose: `print(view)` tada napiše "without
+legend", a u prozoru taster `l` isključuje i uključuje legendu. U preseku slika više ne mora da
+ostavi mesta za legendu, pa može biti nacrtana malo veća.
+
 **Slike za ispit.** Slike su napravljene za ekran: svetlo na crnom. `s.view(theme="print")` crta
 istu sliku za papir: bela pozadina, crn tekst i oznake, tamnosive ose, a linije polja,
 ekvipotencijale, vektori i sile u tamnijim bojama koje se dobro vide na belom. Pozitivna
@@ -383,6 +388,7 @@ view.window()
 | točkić | uveličava i umanjuje | uveličava oko mesta gde je miš |
 | `r` | vraća početni pogled | vraća početni pogled |
 | `a` | isključuje i uključuje ose | isključuje i uključuje ose |
+| `l` | isključuje i uključuje legendu | isključuje i uključuje legendu |
 | `q` ili ✕ na prozoru | zatvara prozor | zatvara prozor |
 
 Ravan preseka se nikad ne naginje. Naslov i legenda ostaju na mestu.

@@ -254,10 +254,10 @@ class View:
         require_manim()
         self.system = system
         self._check_not_empty()
-        self._show_axes = _check_axes(axes)
+        self._show_axes = _check_switch("axes", axes)
+        self._show_legend = _check_switch("legend", legend)
         self.plane = None if cross_section is None else parse_plane(cross_section)
         self._region = None if region is None else explicit_region(region)
-        self.legend = bool(legend)
         self.labels = bool(labels)
         self.alphabet = style.resolve_alphabet(alphabet)
         self._text_scale = style.resolve_text_size(text_size)
@@ -270,8 +270,10 @@ class View:
         """The system it draws and its layers, as the calls that added them (design D3)."""
         n = len(self.system.sources)
         where = ("in 3D" if self.plane is None else f"in the cross-section {self.plane}")
-        if not self._show_axes:
-            where += " without axes"
+        missing = [name for name, shown in (("axes", self._show_axes),
+                                            ("legend", self._show_legend)) if not shown]
+        if missing:
+            where += " without " + " or ".join(missing)
         head = f"View of {n} source{'s' if n != 1 else ''} {where}"
         if not self.layers:
             return (f"{head}: no layers (add them with field_vectors(), field_lines(), "
@@ -314,7 +316,18 @@ class View:
 
     @axes.setter
     def axes(self, value: bool) -> None:
-        self._show_axes = _check_axes(value)
+        self._show_axes = _check_switch("axes", value)
+
+    @property
+    def legend(self) -> bool:
+        """Whether the legend is drawn. Set it to ``False`` to leave it out, for example
+        ``view.legend = False`` and then ``refresh()`` in the window's prompt (or the key ``l`` in
+        the window)."""
+        return self._show_legend
+
+    @legend.setter
+    def legend(self, value: bool) -> None:
+        self._show_legend = _check_switch("legend", value)
 
     def title(self, text: str) -> View:
         """Set the title shown at the top, exactly as written (Cyrillic or Latin); parts between
@@ -734,9 +747,10 @@ def _kind_names() -> str:
     return ", ".join(names[:-1]) + " or " + names[-1]
 
 
-def _check_axes(value) -> bool:
+def _check_switch(name: str, value) -> bool:
+    """An on/off option (``axes``, ``legend``): only ``True`` or ``False``."""
     if not isinstance(value, bool):
-        raise InvalidInputError(f"axes must be True or False; got {value!r}")
+        raise InvalidInputError(f"{name} must be True or False; got {value!r}")
     return value
 
 

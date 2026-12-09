@@ -174,7 +174,10 @@ either alphabet; parts of the title between `$` signs SHALL be typeset as formul
 legend that names each visual layer, for example "Вектори електричног поља", "Линије електричног поља",
 "Еквипотенцијалне линије" and "Сила на Q₃" (in Latin: "Vektori električnog polja", "Linije električnog
 polja", "Ekvipotencijalne linije" and "Sila na Q₃"). The legend SHALL be shown by default, and
-`System.view(legend=False)` SHALL turn it off. A cross-section view SHALL by default have the title
+`System.view(legend=False)` SHALL turn it off; `view.legend` SHALL read the choice and setting it
+SHALL change it for everything drawn afterwards. `legend` SHALL take only `True` or `False`: any
+other value, given to `System.view` or to `view.legend`, SHALL raise an error that says so and SHALL
+leave the view unchanged. A cross-section view SHALL by default have the title
 "Пресек z = 0" (in Latin "Presek z = 0", with its own axis and value), which `view.title` replaces.
 Source names SHALL be shown with trailing digits as subscripts, so `Q3` is shown as `Q₃`.
 
@@ -204,6 +207,14 @@ Source names SHALL be shown with trailing digits as subscripts, so `Q3` is shown
 #### Scenario: Unknown alphabet
 - **WHEN** a user calls `s.view(alphabet="greek")`
 - **THEN** an error is raised that lists `"cyrillic"` and `"latin"`
+
+#### Scenario: Legend off later
+- **WHEN** a view of book problem 4 has field lines and the user sets `view.legend = False`
+- **THEN** the view computes no legend rows; setting `view.legend = True` brings them back
+
+#### Scenario: Not a switch
+- **WHEN** a user writes `view.legend = "off"` or `s.view(legend=None)`
+- **THEN** an error says that legend must be `True` or `False`, and the view keeps its legend
 
 ### Requirement: Text size
 `System.view(text_size=...)` SHALL set the size of all text in the view: source and point names,
@@ -402,7 +413,8 @@ plane and the scroll wheel SHALL zoom. In both, the key `r` SHALL restore the st
 key `q` SHALL close the window, as SHALL the window's close button. The key `a` SHALL turn the axes
 off when they are shown and on when they are not, keeping the camera position, and SHALL set
 `view.axes` to match, so that the prompt, a later `refresh()` and later output draw what the window
-shows. The title and the legend SHALL NOT move or scale with the camera.
+shows. The key `l` SHALL do the same for the legend and `view.legend`. The title and the legend
+SHALL NOT move or scale with the camera.
 
 #### Scenario: Turning a 3D view
 - **WHEN** the user drags with the left mouse button across a 3D view
@@ -421,6 +433,11 @@ shows. The title and the legend SHALL NOT move or scale with the camera.
 - **THEN** the window shows the view without axes, seen from the same camera angle, and `view.axes`
   is `False`; pressing `a` again brings the axes back and sets `view.axes` to `True`
 
+#### Scenario: Legend off and on with a key
+- **WHEN** the window shows a cross-section with its legend, the user zooms and presses `l`
+- **THEN** the window shows the view without the legend, with the same zoom, and `view.legend` is
+  `False`; pressing `l` again brings the legend back and sets `view.legend` to `True`
+
 ### Requirement: Prompt next to the window in a terminal
 When `view.window()` is called from a program running in a terminal, including VS Code's Run
 button and its integrated terminal, it SHALL also open an interactive Python prompt in that
@@ -429,10 +446,11 @@ is not a terminal, it SHALL open only the window. `view.window(prompt=True)` and
 `view.window(prompt=False)` SHALL override this choice. In the prompt the names of the calling
 program's scope SHALL be available (for example the system and its sources) together with the
 view as `view`. Commands typed there SHALL be able to compute results, change the system, add
-and remove layers of the view and turn its axes off and on (`view.axes = False`), and `refresh()`
+and remove layers of the view and turn its axes and legend off and on (`view.axes = False`, `view.legend = False`), and `refresh()`
 SHALL redraw the window from the current system and view while keeping the camera position. The
 prompt's opening message SHALL say how to redraw, how to remove layers (`view.remove(...)`,
-`view.clear()`), how to turn the axes off (`view.axes = False` or the key `a`) and how to close the
+`view.clear()`), how to turn the axes and the legend off (`view.axes = False`, `view.legend = False`, or the keys
+`a` and `l`) and how to close the
 window. `exit()` in the prompt SHALL close the window, and closing the window SHALL end the prompt;
 in both cases `window()` then returns. The prompt SHALL need IPython: when IPython is not installed
 and a prompt would be opened, the window SHALL open alone and a one-line message SHALL say how to

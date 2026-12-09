@@ -402,11 +402,11 @@ unchanged.
 
 ### Requirement: A view lists its layers
 Printing a view, or typing it alone at a Python prompt, SHALL show which system it draws (a
-cross-section's plane, if any), whether it is drawn without axes, and its layers in the order they
+cross-section's plane, if any), whether it is drawn without axes or without a legend, and its layers in the order they
 were added, each written as the layer method's call with the arguments that differ from their
 defaults. Sources given to `forces` SHALL be written by their names, and a width that matches one of
 the words `"thin"`, `"normal"` and `"thick"` SHALL be shown as that word. A view without layers SHALL
-say that it has none. A view with axes SHALL be listed as before this change.
+say that it has none. A view with axes and a legend SHALL be listed as before.
 
 #### Scenario: Listing a view in the prompt
 - **WHEN** a view of book problem 4 has `field_lines(width="thin", opacity=0.5)` and
@@ -422,6 +422,12 @@ say that it has none. A view with axes SHALL be listed as before this change.
   prints it
 - **THEN** the first line says the view of 3 sources is in 3D without axes, and `field_lines()`
   follows
+
+#### Scenario: A view without legend
+- **WHEN** a user sets `view.legend = False` on a cross-section of the dipole with field lines and
+  prints it, and then also sets `view.axes = False` and prints it again
+- **THEN** the first line says the view is in the cross-section without legend, and the second time
+  without axes or legend
 
 ### Requirement: Arrowheads in 3D
 In a 3D view, every arrowhead SHALL stay readable from any camera angle. This covers field vectors,

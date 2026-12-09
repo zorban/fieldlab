@@ -142,20 +142,20 @@ def _window_scene_class(view, session: _Session, on_start):
                 self.camera_target = np.zeros(3, dtype=np.float32)
                 self._move_content(-self.fieldlab_pan)
                 return
-            if symbol == ord("a"):
-                self._toggle_axes()
+            if symbol in (ord("a"), ord("l")):
+                self._toggle("axes" if symbol == ord("a") else "legend")
                 return
             super().on_key_press(symbol, modifiers)
 
-        def _toggle_axes(self):
-            """Turn the axes off or on through ``view.axes`` and redraw (optional-axes D3), so
-            the prompt, a later refresh() and show() agree with the window."""
-            before = view.axes
-            view.axes = not before
+        def _toggle(self, name):
+            """Turn ``view.axes`` or ``view.legend`` off or on and redraw (optional-axes D3,
+            legend-toggle D2), so the prompt, a later refresh() and show() agree with the window."""
+            before = getattr(view, name)
+            setattr(view, name, not before)
             try:
                 self._refresh()
             except Exception as err:    # the scene stays as it was
-                view.axes = before
+                setattr(view, name, before)
                 print(f"FieldLab: the window could not be redrawn: {err}", file=sys.stderr)
 
         def _move_content(self, shift):
@@ -309,8 +309,9 @@ def _new_shell():
 def _banner() -> str:
     return ("FieldLab: the window is open. Your variables and `view` are here. Change them, or "
             'add and remove layers (view.field_lines(), view.remove("field_lines"), '
-            "view.clear()), then refresh() redraws the window. view.axes = False (or the key a "
-            "in the window) hides the axes. exit() closes it.")
+            "view.clear()), then refresh() redraws the window. view.axes = False and "
+            "view.legend = False (or the keys a and l in the window) hide the axes and the legend. "
+            "exit() closes it.")
 
 
 # -- entry point -----------------------------------------------------------------------------------

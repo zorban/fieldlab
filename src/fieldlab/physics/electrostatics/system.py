@@ -312,9 +312,10 @@ class System:
         ``cross_section`` is a plane such as ``"z=0"`` or ``("y", h)``. ``region`` is
         ``((x1, x2), (y1, y2), (z1, z2))`` in metres (default: fitted to the system).
         ``legend`` and ``labels`` turn the legend and the body names on or off, and
-        ``axes=False`` draws no axes (``view.axes`` changes it later). On-screen words
-        are in Serbian Cyrillic; ``alphabet="latin"`` (or ``fieldlab.settings.alphabet``)
-        switches them to Serbian Latin. Names and formulas always use Latin letters.
+        ``axes=False`` draws no axes (``view.legend`` and ``view.axes`` change them later).
+        On-screen words are in Serbian Cyrillic; ``alphabet="latin"`` (or
+        ``fieldlab.settings.alphabet``) switches them to Serbian Latin. Names and formulas always
+        use Latin letters.
         ``text_size`` is ``"small"``, ``"medium"`` (the default, or ``fieldlab.settings.text_size``)
         or ``"large"``, or a number from 0.5 to 3 that scales all text. ``theme`` is
         ``"screen"`` (light on black, the default, or ``fieldlab.settings.theme``) or ``"print"``
