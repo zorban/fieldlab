@@ -61,6 +61,28 @@ jobs:
           cd examples
           uv run python -c "import zadatak_004 as z; z.make_view(*z.make_system()).render('../picture.png')"
 
+      # Serbian letters and a space in the user's folder: TinyTeX must go to ProgramData and the
+      # project to C:\, and drawing must work with the temporary folder in the user's folder.
+      - name: A student called Djordje
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $name = "$([char]0x110)or$([char]0x111)e $([char]0x160)$([char]0x107)epanovi$([char]0x107)"
+          $user = "C:\Users\$name"
+          $env:USERPROFILE = $user
+          $env:HOMEDRIVE = 'C:'
+          $env:HOMEPATH = "\Users\$name"
+          $env:APPDATA = "$user\AppData\Roaming"
+          $env:LOCALAPPDATA = "$user\AppData\Local"
+          $env:TEMP = $env:TMP = "$user\AppData\Local\Temp"
+          New-Item -ItemType Directory -Force $env:APPDATA, $env:TEMP | Out-Null
+          cmd /c bundle\install.bat
+          if ($LASTEXITCODE) { exit 1 }
+          Set-Location C:\fieldlab-project\examples
+          $env:Path = "$user\.local\bin;$env:Path"
+          uv run python -c "import zadatak_004 as z; print(z.make_view(*z.make_system()).render('../picture.png'))"
+          if ($LASTEXITCODE) { exit 1 }
+
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -68,4 +90,5 @@ jobs:
           path: |
             ~/fieldlab-project/install.log
             ~/fieldlab-project/picture.png
+            C:\fieldlab-project\install.log
           if-no-files-found: ignore

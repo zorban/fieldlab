@@ -1,6 +1,6 @@
 [project]
 name = "fieldlab"
-version = "0.10.0.dev0"
+version = "0.10.1.dev0"
 description = "An electrostatics construction kit for OET1 students: rebuild exam problems as short Python programs, compute E, V, U and forces, and visualise them with Manim CE."
 readme = "README.md"
 license = "MIT"

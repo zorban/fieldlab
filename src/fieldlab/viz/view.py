@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import shutil
 import sys
-import tempfile
 import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -19,7 +18,7 @@ import numpy as np
 from fieldlab.errors import FieldLabWarning, InvalidInputError, ReferenceRequiredError
 from fieldlab.physics.electrostatics.system import REFERENCE_MESSAGE
 from fieldlab.symbolic import as_point
-from fieldlab.viz import labels, require_manim, shapes, style
+from fieldlab.viz import labels, render_folder, require_manim, shapes, style
 from fieldlab.viz.geometry import contours, forces, lines, vectors
 from fieldlab.viz.region import (
     AXES,
@@ -737,9 +736,9 @@ class View:
         svg = target.suffix.lower() == ".svg"
         scene_cls = self.scene_class()
         scene_cls.animate_layers = animate
-        with tempfile.TemporaryDirectory(prefix="fieldlab_") as tmp:
+        with render_folder() as tmp:
             options = {
-                "quality": QUALITIES[quality], "format": fmt, "media_dir": tmp,
+                "quality": QUALITIES[quality], "format": fmt, "media_dir": str(tmp),
                 "output_file": "fieldlab", "disable_caching": True, "verbosity": "WARNING",
                 "progress_bar": "none", "write_to_movie": fmt != "png",
                 "save_last_frame": fmt == "png",
@@ -757,7 +756,7 @@ class View:
                     paper = self._theme == "print"
                     return write_svg(scene, target,
                                      None if paper else style.THEMES[self._theme].background)
-                produced = _produced_file(scene, Path(tmp), fmt)
+                produced = _produced_file(scene, tmp, fmt)
             shutil.copyfile(produced, target)
         return target
 

@@ -327,9 +327,7 @@ def run(view, prompt: bool | None, namespace: dict) -> None:
     """Open ``view`` in a window and return when it is closed (``View.window``)."""
     check_prompt(prompt)
     check_display()
-    import tempfile
-
-    from fieldlab.viz import require_manim
+    from fieldlab.viz import render_folder, require_manim
 
     m = require_manim()
     session = _Session()
@@ -343,11 +341,11 @@ def run(view, prompt: bool | None, namespace: dict) -> None:
             shell.start()
 
     scene_cls = _window_scene_class(view, session, on_start)
-    with tempfile.TemporaryDirectory(prefix="fieldlab_") as tmp:
+    with render_folder() as tmp:
         options = {
             "renderer": "opengl", "live_preview": factory is None, "format": "none",
             "preview": False, "quality": "medium_quality", "disable_caching": True,
-            "progress_bar": "none", "verbosity": "WARNING", "media_dir": tmp,
+            "progress_bar": "none", "verbosity": "WARNING", "media_dir": str(tmp),
             "write_to_movie": False, "save_last_frame": False,
         }
         with m.tempconfig(options):

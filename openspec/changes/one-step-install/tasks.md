@@ -16,7 +16,7 @@
 ## 3. Docs
 
 - [x] 3.1 `docs/instalacija.md`, `README.md` and `examples/README.md`
-- [x] 3.2 Version 0.10.0.dev0 in `pyproject.toml` and `uv.lock`
+- [x] 3.2 Version 0.10.1.dev0 in `pyproject.toml` and `uv.lock`
 
 ## 4. Verification
 
@@ -25,5 +25,6 @@
 - [x] 4.2 Run `install.ps1` in PowerShell on Linux as far as it goes
   - Result: with the Python name changed for Linux and TinyTeX already there, the install, the failed download and `iex` behave; PSScriptAnalyzer finds no syntax newer than 5.1. Installing uv and TinyTeX on Windows is left to 4.4.
 - [x] 4.3 `uv run pytest`, `uv run pytest -m slow`, `uv run ruff check`, `openspec validate one-step-install --strict`
+- [x] 4.3a Fix `view.render()` on Windows when TEMP has a short name (`RUNNER~1`), found by the first run of `install.yml`: `viz.render_folder()` with a test
 - [ ] 4.4 Run `install.yml` on GitHub: Windows, macOS and Linux pass
 - [ ] 4.5 The user tries the bundle on a student's Windows computer
