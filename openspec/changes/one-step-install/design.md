@@ -7,7 +7,7 @@ Measured in a clean `ubuntu:24.04` container, as a user without ffmpeg or LaTeX:
 - uv installs itself, Python 3.13 and all packages. With only `requires-python = ">=3.13"` it picked
   Python 3.15, for which Manim's compiled dependencies have no wheels.
 - pycairo has wheels for Windows only, manimpango for Windows and macOS. Linux therefore compiles
-  both (needs `sudo` for the `-dev` packages) and macOS compiles pycairo (needs Homebrew's cairo).
+  both (needs `sudo` for the `-dev` packages). macOS gets pycairo from us (D6).
 - The standard TinyTeX bundle needs only `standalone`, `preview`, `dvisvgm` and `babel-english`
   added for FieldLab's labels.
 
@@ -52,6 +52,21 @@ without a BOM in the local code page, and a BOM breaks `irm ... | iex`.
 
 The wheel carries `examples/*.py` as `fieldlab/examples/`; from a checkout `fieldlab.start` reads
 `examples/` directly. The pictures and the index stay out.
+
+### D6. Our own pycairo for macOS, and only ready-made packages there
+
+The first version took cairo from Homebrew. On macOS 14 on Intel, Homebrew has no ready-made
+packages any more: installing cairo compiled OpenSSL, CMake, Python and about 25 others and took
+most of 23 minutes on a fast machine. It also needs an administrator and Xcode's command line tools.
+
+`scripts/build_pycairo_macos.sh` builds pycairo with cairo, pixman, libpng and zlib inside, for Intel
+(macOS 10.15+) and Apple Silicon (11+). The two wheels, 1 MB each, are in `install/wheels/`, so that
+both the bundle and the one-line install can use them. The licenses of the libraries are inside.
+
+Other libraries may drop Intel or older Macs in a new version (moderngl 5.13 has no Intel wheel), and
+uv would then compile it. So on macOS the installer first asks `uv pip compile --only-binary` for
+the newest versions that are ready-made for this Mac, and adds the packages with those as
+constraints. With this, the same Mac with Xcode hidden is done in a minute and a half.
 
 ## Risks / Trade-offs
 

@@ -11,7 +11,9 @@
 set -u
 
 GITHUB_SOURCE="https://github.com/zorban/fieldlab/archive/refs/heads/main.zip"
+GITHUB_WHEELS="https://github.com/zorban/fieldlab/raw/main/install/wheels"
 PYTHON_VERSION="3.13"                     # the newest with ready-made packages for Manim
+PYCAIRO="pycairo-1.29.2-cp313-cp313-macosx"  # made by scripts/build_pycairo_macos.sh
 TEX_PACKAGES="standalone preview dvisvgm babel-english"
 
 # --- Messages -------------------------------------------------------------------------------
@@ -24,7 +26,6 @@ MSG_STEP_FILES="Početni fajlovi i primeri"
 MSG_STEP_TEX="LaTeX za natpise (TinyTeX)"
 MSG_STEP_CHECK="Provera: probni 3D crtež"
 MSG_SUDO="Fale sistemski paketi. Pokrećem komandu ispod; ona traži lozinku tvog računara (dok je kucaš, ništa se ne vidi):"
-MSG_BREW="Potreban je Homebrew (https://brew.sh). Pokrećem njegovu instalaciju; ona traži lozinku tvog računara i potvrdu tasterom Enter."
 MSG_UNKNOWN_LINUX="Ne poznajem ovu distribuciju. Instaliraj ručno pa pokreni ponovo: curl, awk, perl, xz, C i C++ kompajler, pkg-config, razvojne pakete za cairo i pango, font DejaVu."
 MSG_UNKNOWN_SYSTEM="Ova skripta je za macOS i Linux. Na Windows-u koristi install.bat ili install.ps1."
 MSG_FAILED="Nije uspelo:"
@@ -104,32 +105,40 @@ install_linux_packages() {
     linux_ready || fail "$MSG_UNKNOWN_LINUX"
 }
 
-find_brew() {
-    local brew
-    for brew in /opt/homebrew/bin/brew /usr/local/bin/brew; do
-        [ -x "$brew" ] && eval "$("$brew" shellenv)" && return 0
-    done
-    return 1
-}
-
-install_macos_packages() {
-    # Only pycairo has no ready-made package for macOS: it needs cairo and a compiler.
-    if ! find_brew; then
-        say "$MSG_BREW"
-        local file
-        file="$(mktemp)"
-        curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh -o "$file" || fail
-        /bin/bash "$file" </dev/tty || fail
-        rm -f "$file"
-        find_brew || fail
-    fi
-    pkg-config --exists cairo 2>/dev/null || quiet brew install cairo pkgconf || fail
-}
-
 install_uv() {
     export PATH="$HOME/.local/bin:$PATH"
     have uv || run_from_web sh https://astral.sh/uv/install.sh || fail
     have uv || fail
+}
+
+# pycairo is the only library without a ready-made package for macOS on PyPI. With ours a student
+# needs no Homebrew, compiler or password (on an older macOS Homebrew compiles all of it).
+get_pycairo() {
+    # A terminal under Rosetta says x86_64 on Apple Silicon, but uv installs the native Python.
+    if [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ]; then
+        PYCAIRO="${PYCAIRO}_11_0_arm64.whl"
+    else
+        PYCAIRO="${PYCAIRO}_10_15_x86_64.whl"
+    fi
+    mkdir -p wheels || fail
+    if [ -n "$HERE" ] && [ -f "$HERE/wheels/$PYCAIRO" ]; then
+        cp "$HERE/wheels/$PYCAIRO" wheels/ || fail
+    elif [ ! -f "wheels/$PYCAIRO" ]; then
+        quiet curl -fsSL --retry 3 "$GITHUB_WHEELS/$PYCAIRO" -o wheels/pycairo.part || fail
+        mv wheels/pycairo.part "wheels/$PYCAIRO" || fail
+    fi
+}
+
+# The newest version of a library may have no ready-made package for an Intel or an older Mac, and
+# uv would then compile it. Find the newest ones that have it for this Mac. Only srt never has one,
+# but it is pure Python.
+ready_made_versions() {   # ready_made_versions <requirement...>
+    printf '%s\n' "$@" >wheels/wanted.txt || fail
+    quiet uv venv --allow-existing || fail
+    quiet uv pip compile --upgrade --only-binary :all: --no-binary srt --no-binary fieldlab \
+        --no-header --no-annotate wheels/wanted.txt -o wheels/all.txt || fail
+    grep "==" wheels/all.txt >wheels/versions.txt || fail
+    rm -f wheels/wanted.txt wheels/all.txt
 }
 
 install_project() {
@@ -162,8 +171,15 @@ TOML
                 source="./wheels/$(basename "$source")"
             fi ;;
     esac
+    set -- "fieldlab[viz] @ $source" ipython
+    if [ "$SYSTEM" = Darwin ]; then
+        get_pycairo
+        set -- "$@" "pycairo @ ./wheels/$PYCAIRO"
+        ready_made_versions "$@"
+        set -- "$@" --constraints wheels/versions.txt
+    fi
     quiet uv add --upgrade-package fieldlab --reinstall-package fieldlab --refresh-package fieldlab \
-        "fieldlab[viz] @ $source" ipython || fail
+        "$@" || fail
     for old in wheels/fieldlab-*.whl; do
         [ "./$old" = "$source" ] || rm -f "$old"
     done
@@ -215,8 +231,10 @@ main() {
     LOG="$project/install.log"
     : >"$LOG" || { LOG=/dev/null; fail; }
 
-    step "$MSG_STEP_SYSTEM"
-    if [ "$SYSTEM" = Darwin ]; then install_macos_packages; else install_linux_packages; fi
+    if [ "$SYSTEM" = Linux ]; then
+        step "$MSG_STEP_SYSTEM"
+        install_linux_packages
+    fi
     step "$MSG_STEP_UV"
     install_uv
     step "$MSG_STEP_PROJECT"

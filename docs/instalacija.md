@@ -14,8 +14,8 @@ Enter. Lozinka nije potrebna.
 irm https://raw.githubusercontent.com/zorban/fieldlab/main/install/install.ps1 | iex
 ```
 
-**macOS i Linux.** Otvori Terminal, nalepi ovu komandu i pritisni Enter. Ako zatraži lozinku, to je
-lozinka tvog računara; dok je kucaš, ništa se ne vidi.
+**macOS i Linux.** Otvori Terminal, nalepi ovu komandu i pritisni Enter. Na macOS-u lozinka nije
+potrebna. Na Linux-u može da zatraži lozinku tvog računara; dok je kucaš, ništa se ne vidi.
 
 ```
 curl -LsSf https://raw.githubusercontent.com/zorban/fieldlab/main/install/install.sh | bash
@@ -158,6 +158,9 @@ Dalje idi na [Instalacija FieldLab-a](#instalacija-fieldlab-a-1).
    ```
    $ brew install python@3.13 git cairo pango pkg-config
    ```
+
+   Na starijem macOS-u Homebrew ovo prevodi iz izvornog koda, pa može da traje i sat vremena.
+   Skripta s početka ovog uputstva ne koristi Homebrew i gotova je za nekoliko minuta.
 
 3. **LaTeX.** Najjednostavnije je MacTeX (veliki je, oko 5 GB):
 

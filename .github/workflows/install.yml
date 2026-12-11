@@ -28,7 +28,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-latest]
+        os: [windows-latest, macos-latest, macos-15-intel, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     env:
@@ -45,6 +45,10 @@ jobs:
         run: |
           call bundle\install.bat || exit /b 1
           call bundle\install.bat || exit /b 1
+      # GitHub's Macs have Xcode and Homebrew, a student's has neither: without them nothing may
+      # need compiling.
+      - if: runner.os == 'macOS'
+        run: echo "DEVELOPER_DIR=/nonexistent" >> "$GITHUB_ENV"
       - if: runner.os != 'Windows'
         run: |
           bash bundle/install.sh

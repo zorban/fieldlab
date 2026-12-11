@@ -5,7 +5,8 @@ The repository SHALL contain an installer for Windows and one for macOS and Linu
 without Python it SHALL install uv, Python 3.13, fieldlab with the `viz` extra, IPython and what
 drawing needs, including LaTeX, and SHALL create a project folder with the starter files.
 It SHALL finish by rendering the hello world scene, and SHALL report success only when that works.
-It SHALL ask for administrator rights only for system packages on macOS and Linux that are missing.
+It SHALL ask for administrator rights only for system packages on Linux that are missing. On Windows and macOS
+it SHALL NOT need a compiler, and on macOS it SHALL NOT need Homebrew.
 Messages SHALL be in Serbian. When a step fails, it SHALL say which one, show the end of the log and
 exit with a non-zero status.
 
@@ -14,6 +15,10 @@ exit with a non-zero status.
 - **THEN** the folder `fieldlab-project` in the home folder has a Python 3.13 environment with
   fieldlab, manim and IPython
 - **AND** `uv run python -m fieldlab.doctor --viz` in that folder reports every item as OK
+
+#### Scenario: Mac without developer tools
+- **WHEN** a student runs the installer on a Mac without Xcode's command line tools and Homebrew
+- **THEN** it finishes without asking for a password and without compiling anything
 
 #### Scenario: Running it again
 - **WHEN** the installer is run again with a newer fieldlab wheel
@@ -29,7 +34,7 @@ exit with a non-zero status.
 
 ### Requirement: Bundle for students
 A script in the repository SHALL write one zip file with the installers, short instructions in
-Serbian Latin and the built fieldlab wheel. Installing from the bundle SHALL NOT need access to the
+Serbian Latin, the built fieldlab wheel and the pycairo wheels for macOS. Installing from the bundle SHALL NOT need access to the
 fieldlab repository.
 
 #### Scenario: Install without repository access

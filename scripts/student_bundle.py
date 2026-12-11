@@ -1,4 +1,4 @@
-"""Write the zip that students get: installers, instructions and the FieldLab wheel.
+"""Write the zip that students get: installers, instructions, FieldLab, and pycairo for macOS.
 
     uv run python scripts/student_bundle.py        # dist/fieldlab-install.zip
 
@@ -36,7 +36,9 @@ def write_bundle(target: Path) -> Path:
         subprocess.run(build, cwd=ROOT, check=True)
         (wheel,) = Path(tmp).glob("fieldlab-*.whl")
         bundle.write(wheel, f"{FOLDER}/{wheel.name}")
-        for path in sorted(INSTALL.iterdir()):
+        for path in sorted((INSTALL / "wheels").glob("*.whl")):
+            bundle.write(path, f"{FOLDER}/wheels/{path.name}")
+        for path in sorted(p for p in INSTALL.iterdir() if p.is_file()):
             info = zipfile.ZipInfo.from_file(path, f"{FOLDER}/{path.name}")
             info.external_attr = (0o755 if path.suffix == ".sh" else 0o644) << 16
             info.compress_type = zipfile.ZIP_DEFLATED

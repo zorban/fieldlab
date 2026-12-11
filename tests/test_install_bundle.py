@@ -42,6 +42,19 @@ def test_both_installers_install_the_same():
         assert text in sh and text in ps1, text
 
 
+def test_pycairo_for_macos_is_the_one_the_installer_asks_for():
+    """Without it a Mac would have to compile pycairo, which needs Homebrew (design D6)."""
+    sh = SH.read_text(encoding="utf-8")
+    start = re.search(r'^PYCAIRO="(\S+)"', sh, re.M).group(1)
+    asked = {start + end for end in re.findall(r'PYCAIRO="\$\{PYCAIRO\}(\S+)"', sh)}
+    assert len(asked) == 2
+    assert asked == {p.name for p in (INSTALL / "wheels").iterdir()}
+    assert "brew" not in re.sub(r"#.*", "", sh).lower()
+    builder = (ROOT / "scripts" / "build_pycairo_macos.sh").read_text(encoding="utf-8")
+    version = re.search(r'^PYCAIRO="(\S+)"', builder, re.M).group(1)
+    assert start.startswith(f"pycairo-{version}-cp313-")
+
+
 @pytest.mark.slow
 @pytest.mark.skipif(shutil.which("uv") is None, reason="uv is not installed")
 def test_bundle(tmp_path):
@@ -50,8 +63,9 @@ def test_bundle(tmp_path):
     spec.loader.exec_module(bundle)
     with zipfile.ZipFile(bundle.write_bundle(tmp_path / "b.zip")) as z:
         names = {name.removeprefix("fieldlab-install/") for name in z.namelist()}
-        (wheel,) = [name for name in names if name.endswith(".whl")]
-        assert names == {wheel} | {p.name for p in INSTALL.iterdir()}
+        (wheel,) = [name for name in names if name.startswith("fieldlab-")]
+        files = {p.relative_to(INSTALL).as_posix() for p in INSTALL.rglob("*") if p.is_file()}
+        assert names == {wheel} | files
         z.extractall(tmp_path)
     folder = tmp_path / "fieldlab-install"
     assert b"\r\n" in (folder / BAT.name).read_bytes()

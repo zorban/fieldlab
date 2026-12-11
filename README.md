@@ -229,7 +229,7 @@ there.
 
 One command installs everything (uv, Python 3.13, FieldLab with Manim, IPython and TinyTeX, a small
 LaTeX) and makes a project folder, `~/fieldlab-project`, with a first program and the examples. It
-needs no administrator rights on Windows; on macOS and Linux it may ask for your password to
+needs no administrator rights on Windows and macOS; on Linux it may ask for your password to
 install system packages. Its messages are in Serbian for now.
 
 Windows (PowerShell):
@@ -256,7 +256,7 @@ Run the command again to update. The guide in Serbian is
 
 **As a zip** to hand out, which also works while this repository is private: `uv run python
 scripts/student_bundle.py` writes `dist/fieldlab-install.zip` with `install.bat` (double-click) for
-Windows, `install.sh` for macOS and Linux, instructions and the FieldLab wheel.
+Windows, `install.sh` for macOS and Linux, instructions, the FieldLab wheel and pycairo for macOS.
 
 **By hand**, with Python 3.13 and LaTeX installed:
 
@@ -276,7 +276,8 @@ Calculations alone need only `pip install "fieldlab @ git+https://github.com/zor
 ## Development
 
 The installers are in [`install/`](install/). The workflow `install` (Actions → install → Run
-workflow) runs them on clean Windows, macOS and Linux machines.
+workflow) runs them on clean Windows, macOS and Linux machines. PyPI has no ready-made pycairo for
+macOS, so ours is in `install/wheels/`; `scripts/build_pycairo_macos.sh` makes it on a Mac.
 
 ```
 uv sync --all-extras                 # Python 3.13 venv with manim, pytest and ruff

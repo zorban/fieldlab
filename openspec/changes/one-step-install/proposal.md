@@ -14,8 +14,8 @@ student without access.
   Manim, IPython and a small LaTeX, makes a project folder `fieldlab-project` in the home folder,
   and proves that it works by rendering the hello world scene. Running it again repairs or updates.
 - **A bundle to hand out**: `uv run python scripts/student_bundle.py` writes
-  `dist/fieldlab-install.zip` with the installers, a short `README.txt` and the FieldLab
-  wheel. Students need no GitHub account, so it works while the repository is private. Without a
+  `dist/fieldlab-install.zip` with the installers, a short `README.txt`, the FieldLab
+  wheel and pycairo for macOS, which PyPI does not have. Students need no GitHub account, so it works while the repository is private. Without a
   wheel next to it, the installer takes FieldLab from GitHub, which works once it is public.
 - **`python -m fieldlab.start`** puts a first program, `my_problem.py`, and the gallery's examples,
   `examples/`, in the current folder. It never overwrites a file.

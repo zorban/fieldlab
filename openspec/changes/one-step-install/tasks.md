@@ -27,5 +27,7 @@
 - [x] 4.3 `uv run pytest`, `uv run pytest -m slow`, `uv run ruff check`, `openspec validate one-step-install --strict`
 - [x] 4.3a Fix `view.render()` on Windows when TEMP has a short name (`RUNNER~1`) or letters outside ASCII (`Đorđe`), found by the first two runs of `install.yml`: `viz.render_folder()`, also for LaTeX in the hello scene, with tests
 - [x] 4.4 Run `install.yml` on GitHub: Windows, macOS and Linux pass
-  - Result: all pass in run 48780274208, on Windows also for a user called Đorđe Šćepanović. The macOS machine already had Homebrew, so installing Homebrew itself is untested.
+  - Result: all pass in run 48780274208, on Windows also for a user called Đorđe Šćepanović. The macOS machine already had Homebrew and Xcode, which hid the problem in 4.6.
+- [x] 4.6 Run the bundle in a macOS 14 virtual machine on Intel, with Xcode hidden and an empty home folder; replace Homebrew with our own pycairo (D6)
+- [ ] 4.7 Run `install.yml` again: Apple Silicon and Intel Macs with Xcode hidden
 - [ ] 4.5 The user tries the bundle on a student's Windows computer

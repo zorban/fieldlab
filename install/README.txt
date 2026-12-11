@@ -18,7 +18,7 @@ macOS i LINUX
 1. Raspakuj zip.
 2. Otvori Terminal, ukucaj  bash  i jedan razmak, prevuci fajl install.sh u prozor
    Terminala i pritisni Enter.
-   Računar može da traži tvoju lozinku; dok je kucaš, ništa se ne vidi.
+   Linux može da traži tvoju lozinku; dok je kucaš, ništa se ne vidi.
 
 
 KADA PIŠE "Gotovo!"
