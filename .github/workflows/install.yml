@@ -78,6 +78,8 @@ jobs:
           New-Item -ItemType Directory -Force $env:APPDATA, $env:TEMP | Out-Null
           cmd /c bundle\install.bat
           if ($LASTEXITCODE) { exit 1 }
+          cmd /c bundle\install.bat "$user\$([char]0x10D)as"      # a project folder with such letters
+          if ($LASTEXITCODE) { exit 1 }
           Set-Location C:\fieldlab-project\examples
           $env:Path = "$user\.local\bin;$env:Path"
           uv run python -c "import zadatak_004 as z; print(z.make_view(*z.make_system()).render('../picture.png'))"

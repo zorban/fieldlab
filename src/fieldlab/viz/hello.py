@@ -10,7 +10,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from fieldlab.viz import ManimMissingError, require_manim
+from fieldlab.viz import ManimMissingError, render_folder, require_manim
 
 LABEL = r"Električno polje — č ć š ž đ"
 
@@ -59,8 +59,11 @@ def main() -> int:
     except ManimMissingError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 1
-    with m.tempconfig({"quality": "low_quality", "verbosity": "WARNING",
-                         "progress_bar": "none"}):
+    # The video goes into media/ here, but LaTeX works where it can read the folder's name.
+    with render_folder() as tmp, m.tempconfig({
+        "quality": "low_quality", "verbosity": "WARNING", "progress_bar": "none",
+        "tex_dir": str(tmp),
+    }):
         path = render_hello()
     print(f"Video written to: {path}")
     return 0

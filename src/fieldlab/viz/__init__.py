@@ -9,8 +9,10 @@ Install the rendering extra with::
 from __future__ import annotations
 
 import importlib
+import os
+import sys
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from types import ModuleType
@@ -40,12 +42,24 @@ def require_manim() -> ModuleType:
         ) from exc
 
 
+def temporary_root(platform: str = sys.platform, env: Mapping[str, str] = os.environ) -> Path:
+    """Where LaTeX can work: the system's folder for temporary files, if LaTeX can read its name.
+
+    On Windows that folder is inside the user's own, and its name can be a problem in two ways:
+
+    * a long user name is given as ``RUNNER~1``, and LaTeX reads ``~`` as a space: the full name
+      is used instead;
+    * ``dvisvgm`` cannot open files under a name with letters such as đ: ProgramData, where every
+      user may make folders, is used instead.
+    """
+    root = Path(tempfile.gettempdir()).resolve()
+    if platform == "win32" and not str(root).isascii() and env.get("ProgramData"):
+        return Path(env["ProgramData"])
+    return root
+
+
 @contextmanager
 def render_folder() -> Iterator[Path]:
-    """A temporary folder for manim's files, under its full name.
-
-    Windows gives this folder as ``C:\\Users\\RUNNER~1\\...`` when the user's name
-    is long or has spaces. LaTeX reads ``~`` as a space and does not find its input there.
-    """
-    with tempfile.TemporaryDirectory(prefix="fieldlab_") as tmp:
-        yield Path(tmp).resolve()
+    """A temporary folder for manim's files, with a name that LaTeX can read."""
+    with tempfile.TemporaryDirectory(prefix="fieldlab_", dir=temporary_root()) as tmp:
+        yield Path(tmp)

@@ -62,6 +62,14 @@ of a LaTeX that is on PATH.
 - **WHEN** a TinyTeX without `standalone` and `dvisvgm` is installed and another LaTeX is on PATH
 - **THEN** the LaTeX on PATH is used
 
+### Requirement: Drawing for any user name
+Drawing SHALL work for every user name and project folder that Windows allows, including names with
+spaces, names that Windows shortens (`RUNNER~1`) and names with letters such as đ and ć.
+
+#### Scenario: Serbian letters in the user name
+- **WHEN** a Windows user called `Đorđe Šćepanović` installs FieldLab and draws a view
+- **THEN** the picture is written
+
 ## MODIFIED Requirements
 
 ### Requirement: Environment check

@@ -24,9 +24,10 @@ student without access.
 - **ffmpeg is no longer asked for.** Manim encodes video with PyAV, which brings its own libraries;
   every output format was rendered on a machine without ffmpeg. `doctor` stops checking it.
 - `docs/instalacija.md` starts with the installer and keeps the manual steps, now without ffmpeg.
-- **Drawing works when Windows gives the temporary folder a short name** such as `RUNNER~1`, which
-  LaTeX cannot read. The first run of the installer on Windows found this.
-- Version 0.10.1.dev0.
+- **Drawing works whatever the user is called on Windows.** LaTeX could not read a temporary folder
+  with a short name such as `RUNNER~1`, or with letters such as đ. Running the installer on Windows
+  found both.
+- Version 0.10.2.dev0.
 
 ## Non-goals
 
