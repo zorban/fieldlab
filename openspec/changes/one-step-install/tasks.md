@@ -26,5 +26,6 @@
   - Result: with the Python name changed for Linux and TinyTeX already there, the install, the failed download and `iex` behave; PSScriptAnalyzer finds no syntax newer than 5.1. Installing uv and TinyTeX on Windows is left to 4.4.
 - [x] 4.3 `uv run pytest`, `uv run pytest -m slow`, `uv run ruff check`, `openspec validate one-step-install --strict`
 - [x] 4.3a Fix `view.render()` on Windows when TEMP has a short name (`RUNNER~1`) or letters outside ASCII (`Đorđe`), found by the first two runs of `install.yml`: `viz.render_folder()`, also for LaTeX in the hello scene, with tests
-- [ ] 4.4 Run `install.yml` on GitHub: Windows, macOS and Linux pass
+- [x] 4.4 Run `install.yml` on GitHub: Windows, macOS and Linux pass
+  - Result: all pass in run 48780274208, on Windows also for a user called Đorđe Šćepanović. The macOS machine already had Homebrew, so installing Homebrew itself is untested.
 - [ ] 4.5 The user tries the bundle on a student's Windows computer
