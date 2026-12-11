@@ -811,7 +811,7 @@ def _produced_file(scene, tmp: Path, fmt: str) -> Path:
     if not found:
         raise RuntimeError(
             f"Manim did not write a .{fmt} file; run `python -m fieldlab.doctor --viz` to check "
-            "ffmpeg and LaTeX"
+            "LaTeX"
         )
     return found[-1]
 

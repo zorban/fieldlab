@@ -227,12 +227,42 @@ there.
 
 ## Install
 
-Students: follow the step-by-step guide in Serbian, [docs/instalacija.md](docs/instalacija.md)
-(Windows, macOS, Linux). In short, with Python 3.13, ffmpeg and LaTeX installed:
+One command installs everything (uv, Python 3.13, FieldLab with Manim, IPython and TinyTeX, a small
+LaTeX) and makes a project folder, `~/fieldlab-project`, with a first program and the examples. It
+needs no administrator rights on Windows; on macOS and Linux it may ask for your password to
+install system packages. Its messages are in Serbian for now.
+
+Windows (PowerShell):
+
+```
+irm https://raw.githubusercontent.com/zorban/fieldlab/main/install/install.ps1 | iex
+```
+
+macOS and Linux:
+
+```
+curl -LsSf https://raw.githubusercontent.com/zorban/fieldlab/main/install/install.sh | bash
+```
+
+Then, in a new terminal:
+
+```
+cd ~/fieldlab-project
+uv run my_problem.py
+```
+
+Run the command again to update. The guide in Serbian is
+[docs/instalacija.md](docs/instalacija.md).
+
+**As a zip** to hand out, which also works while this repository is private: `uv run python
+scripts/student_bundle.py` writes `dist/fieldlab-install.zip` with `install.bat` (double-click) for
+Windows, `install.sh` for macOS and Linux, instructions and the FieldLab wheel.
+
+**By hand**, with Python 3.13 and LaTeX installed:
 
 ```
 pip install "fieldlab[viz] @ git+https://github.com/zorban/fieldlab"
-python -m fieldlab.doctor --viz      # checks Python, numpy, scipy, sympy, manim, ffmpeg, LaTeX
+python -m fieldlab.doctor --viz      # checks Python, numpy, scipy, sympy, manim, LaTeX
 python -m fieldlab.viz.hello         # renders a short 3D test video
 ```
 
@@ -245,6 +275,9 @@ Calculations alone need only `pip install "fieldlab @ git+https://github.com/zor
 
 ## Development
 
+The installers are in [`install/`](install/). The workflow `install` (Actions → install → Run
+workflow) runs them on clean Windows, macOS and Linux machines.
+
 ```
 uv sync --all-extras                 # Python 3.13 venv with manim, pytest and ruff
 uv run pytest                        # rendering tests are skipped if manim/LaTeX are missing
@@ -256,3 +289,7 @@ Raise `version` in `pyproject.toml` with every phase (0.2 is "first visuals"): `
 
 The idea, scope and roadmap are in [docs/idea.md](docs/idea.md). Changes are planned with
 [OpenSpec](https://github.com/Fission-AI/OpenSpec) in [openspec/](openspec/).
+
+## License
+
+[MIT](LICENSE).

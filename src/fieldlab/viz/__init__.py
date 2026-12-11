@@ -11,6 +11,8 @@ from __future__ import annotations
 import importlib
 from types import ModuleType
 
+from fieldlab.tinytex import use_tinytex
+
 INSTALL_HINT = 'pip install "fieldlab[viz] @ git+https://github.com/zorban/fieldlab"'
 
 
@@ -19,12 +21,16 @@ class ManimMissingError(ImportError):
 
 
 def require_manim() -> ModuleType:
-    """Import and return manim, or raise :class:`ManimMissingError` with install instructions."""
+    """Import and return manim, or raise :class:`ManimMissingError` with install instructions.
+
+    Also makes the installer's TinyTeX visible to manim, which looks for ``latex`` on PATH.
+    """
+    use_tinytex()
     try:
         return importlib.import_module("manim")
     except ImportError as exc:
         raise ManimMissingError(
             "Drawing needs Manim Community Edition, which is not installed.\n"
             f"Install FieldLab with the rendering extra:\n    {INSTALL_HINT}\n"
-            "Then run `python -m fieldlab.doctor --viz` to check ffmpeg and LaTeX."
+            "Then run `python -m fieldlab.doctor --viz` to check LaTeX."
         ) from exc

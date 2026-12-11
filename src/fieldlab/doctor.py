@@ -3,7 +3,7 @@
 Reports, one line per item, whether everything FieldLab needs is installed:
 
 * core (needed for calculations): a supported Python, numpy, scipy, sympy;
-* rendering (needed for drawing): manim, ffmpeg, LaTeX and dvisvgm.
+* rendering (needed for drawing): manim, LaTeX and dvisvgm.
 
 Exit status: 1 when a core item is missing; with ``--viz`` also 1 when a rendering item is
 missing; 0 otherwise. Missing rendering items without ``--viz`` are only warnings.
@@ -17,6 +17,8 @@ import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from importlib import metadata
+
+from fieldlab.tinytex import use_tinytex
 
 INSTALL_VIZ = 'pip install "fieldlab[viz] @ git+https://github.com/zorban/fieldlab"'
 GUIDE = "see docs/instalacija.md"
@@ -76,7 +78,6 @@ def run_checks(
             " Python 3.13 is recommended)"
         )
 
-    checks.append(_program("ffmpeg", which, f"install ffmpeg ({GUIDE})"))
     checks.append(_program("latex", which, f"install a LaTeX distribution ({GUIDE})"))
     checks.append(_program("dvisvgm", which,
                            f"dvisvgm comes with TeX Live / MiKTeX / MacTeX ({GUIDE})"))
@@ -107,9 +108,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         description="Check that FieldLab and its tools are installed.",
     )
     parser.add_argument("--viz", action="store_true",
-                        help="treat missing rendering tools (manim, ffmpeg, LaTeX) as errors")
+                        help="treat missing rendering tools (manim, LaTeX) as errors")
     args = parser.parse_args(argv)
 
+    use_tinytex()
     checks = run_checks()
     print("FieldLab environment check")
     for check in checks:

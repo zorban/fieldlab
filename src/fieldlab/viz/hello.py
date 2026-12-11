@@ -1,8 +1,8 @@
 """3D hello world: ``python -m fieldlab.viz.hello``.
 
 Renders a short 3D scene (coordinate axes, a red positive and a blue negative charge, and a
-Serbian Latin label) at low quality and prints the path of the video. It proves that Manim CE,
-ffmpeg and LaTeX work on this machine.
+Serbian Latin label) at low quality and prints the path of the video. It proves that Manim CE
+and LaTeX work on this machine.
 """
 
 from __future__ import annotations

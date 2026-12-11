@@ -59,10 +59,9 @@ Pokazuje: `Arc` sa uglovima u stepenima (`deg`), vektore polja u više tačaka, 
 
 ## Kako se preuzimaju i pokreću
 
-Primeri nisu deo instaliranog paketa: preuzmi ih sa GitHub-a. Možeš preuzeti ceo repozitorijum
-(dugme **Code → Download ZIP**, ili `git clone https://github.com/zorban/fieldlab.git`) i koristiti
-folder `examples/`, ili otvoriti jedan primer, kliknuti **Download raw file** i sačuvati ga u
-svoj folder sa zadacima. Svaki primer je samostalan: koristi samo FieldLab, ne i druge primere.
+Automatska instalacija stavlja primere u folder `examples/` tvog projekta. U drugi folder ih stavi
+komanda `python -m fieldlab.start` (u projektu: `uv run python -m fieldlab.start`), koja ne menja
+fajlove koji već postoje. Svaki primer je samostalan: koristi samo FieldLab, ne i druge primere.
 
 FieldLab mora biti instaliran sa crtanjem (vidi [uputstvo za instalaciju](../docs/instalacija.md)).
 Onda, u terminalu, u folderu sa primerom:

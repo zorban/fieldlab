@@ -1,8 +1,10 @@
 [project]
 name = "fieldlab"
-version = "0.9.0.dev0"
+version = "0.10.0.dev0"
 description = "An electrostatics construction kit for OET1 students: rebuild exam problems as short Python programs, compute E, V, U and forces, and visualise them with Manim CE."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 authors = [{ name = "FieldLab authors" }]
 classifiers = [
@@ -31,16 +33,24 @@ dev = [
 ]
 
 [build-system]
-requires = ["hatchling>=1.25"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/fieldlab"]
+only-include = ["src/fieldlab", "examples"]
+exclude = ["examples/slike", "examples/README.md"]
+
+[tool.hatch.build.targets.wheel.sources]
+"src" = ""
+"examples" = "fieldlab/examples"   # for `python -m fieldlab.start`
+
+[tool.hatch.build]
+dev-mode-dirs = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = [
-    "viz: needs manim, ffmpeg and LaTeX (skipped when they are missing)",
+    "viz: needs manim and LaTeX (skipped when they are missing)",
     "slow: takes more than a few seconds",
     "opengl: needs an OpenGL 3.3 context (skipped when none can be created)",
 ]

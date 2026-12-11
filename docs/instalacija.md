@@ -1,12 +1,89 @@
 # Instalacija FieldLab-a
 
 Ovo uputstvo te vodi od praznog računara do prvog računa i prvog 3D crteža.
-Treba ti oko pola sata (najviše odlazi na preuzimanje LaTeX-a).
+
+## Automatska instalacija
+
+Jedna skripta instalira sve: Python, FieldLab, Manim (crtanje), IPython i mali LaTeX (TinyTeX).
+Treba ti internet, oko 2 GB na disku i 5 do 15 minuta.
+
+**Windows.** Otvori PowerShell (Start → ukucaj `powershell` → Enter), nalepi ovu komandu i pritisni
+Enter. Lozinka nije potrebna.
+
+```
+irm https://raw.githubusercontent.com/zorban/fieldlab/main/install/install.ps1 | iex
+```
+
+**macOS i Linux.** Otvori Terminal, nalepi ovu komandu i pritisni Enter. Ako zatraži lozinku, to je
+lozinka tvog računara; dok je kucaš, ništa se ne vidi.
+
+```
+curl -LsSf https://raw.githubusercontent.com/zorban/fieldlab/main/install/install.sh | bash
+```
+
+**Iz zip-a.** Ako si od nastavnika dobio/la fajl `fieldlab-install.zip`, raspakuj ga, pa:
+
+- **Windows:** dvaput klikni na `install.bat` (u raspakovanom folderu, ne u samom zip-u). Ako
+  Windows prikaže plavi prozor *Windows protected your PC*, klikni **More info**, pa **Run anyway**.
+- **macOS i Linux:** otvori Terminal, ukucaj `bash` i razmak, prevuci fajl `install.sh` u prozor
+  Terminala i pritisni Enter.
+
+Na kraju skripta nacrta probnu 3D scenu, pa „Gotovo!” znači da sve zaista radi. U tvom korisničkom
+folderu je tada novi folder `fieldlab-project`:
+
+| | |
+|---|---|
+| `my_problem.py` | tvoj prvi program; menjaj ga slobodno |
+| `examples/` | urađeni zadaci iz Zbirke |
+| `media/` | slike i video zapisi koje pravi Manim |
+| ostalo | podešavanja i biblioteke; ne diraj |
+
+Otvori **nov** terminal i pokreni:
+
+```
+$ cd ~/fieldlab-project
+$ uv run my_problem.py
+```
+
+`uv run` pokreće program sa Python-om iz tog foldera, pa ništa ne moraš da aktiviraš. U ostatku
+uputstva piše `python zadatak.py`; u ovom folderu umesto toga kucaj `uv run zadatak.py`. U VS
+Code-u: *File → Open Folder* → `fieldlab-project`, otvori program i klikni ▷.
+
+- **Još jedan projekat:** pokreni skriptu sa imenom novog foldera, na primer `kolokvijum`. Drugi put
+  traje kratko, jer je sve već preuzeto.
+
+  ```
+  # Windows
+  iex "& { $(irm https://raw.githubusercontent.com/zorban/fieldlab/main/install/install.ps1) } kolokvijum"
+  # macOS i Linux
+  curl -LsSf https://raw.githubusercontent.com/zorban/fieldlab/main/install/install.sh | bash -s kolokvijum
+  ```
+
+  Iz raspakovanog zip-a: `.\install.bat kolokvijum`, odnosno `bash install.sh kolokvijum`.
+- **Dodatna biblioteka**, na primer Jupyter: `uv add jupyterlab`, pa `uv run jupyter lab`.
+- **Nova verzija FieldLab-a:** pokreni istu komandu ponovo (ili skriptu iz novog zip-a). Tvoji
+  fajlovi ostaju.
+- **Nešto nije uspelo?** Pokreni skriptu još jednom; završeni koraci se ne kvare. Ako opet ne uspe,
+  pošalji nastavniku fajl `install.log` iz foldera projekta.
+- **Uklanjanje:** obriši folder projekta i TinyTeX (`~/.TinyTeX` na Linux-u, `~/Library/TinyTeX` na
+  macOS-u, `%APPDATA%\TinyTeX` na Windows-u). `uv cache clean` briše preuzete biblioteke.
+
+Ako korisničko ime na Windows-u ima slova č, ć, š, ž ili đ, folder je `C:\fieldlab-project`, jer
+LaTeX sa takvim putanjama ume da ima problema.
+
+Kada je instalacija gotova, pređi na [Prvi zadatak](#prvi-zadatak).
+
+---
+
+## Ručna instalacija
+
+Ostatak ovog dela ti treba samo ako hoćeš da sve instaliraš korak po korak, na primer uz Python i
+LaTeX koje već imaš. Treba ti oko pola sata (najviše odlazi na preuzimanje LaTeX-a).
 
 FieldLab ima dva dela:
 
 - **računanje** (`E`, `V`, `U`, sile, formule) radi čim instaliraš Python i FieldLab;
-- **crtanje** (3D scene i animacije) dodatno traži Manim, ffmpeg i LaTeX.
+- **crtanje** (3D scene i animacije) dodatno traži Manim i LaTeX.
 
 Ako ti za sada treba samo računanje, pređi na odeljak
 [Samo računanje](#samo-računanje-bez-crtanja).
@@ -17,7 +94,6 @@ Ako ti za sada treba samo računanje, pređi na odeljak
 |---|---|
 | Python **3.13** (radi i 3.12) | jezik u kome pišeš zadatke |
 | Git | preuzimanje FieldLab-a sa GitHub-a |
-| ffmpeg | pravljenje video zapisa |
 | LaTeX (MiKTeX, MacTeX ili TeX Live) | formule i natpisi sa slovima č, ć, š, ž, đ |
 
 > **Zašto baš Python 3.13?** Manim zavisi od biblioteka pisanih u C-u (pycairo, manimpango).
@@ -40,11 +116,10 @@ U komandama ispod, `$` označava komandnu liniju (Terminal); ne kucaš ga.
    Ili preuzmi instalaciju sa <https://www.python.org/downloads/> i tokom instalacije štikliraj
    **Add python.exe to PATH**.
 
-2. **Git i ffmpeg:**
+2. **Git:**
 
    ```
    $ winget install Git.Git
-   $ winget install Gyan.FFmpeg
    ```
 
 3. **MiKTeX** (LaTeX):
@@ -78,10 +153,10 @@ Dalje idi na [Instalacija FieldLab-a](#instalacija-fieldlab-a-1).
 
 1. **Homebrew**, ako ga nemaš: uputstvo na <https://brew.sh>.
 
-2. **Python, Git, ffmpeg i biblioteke za crtanje:**
+2. **Python, Git i biblioteke za crtanje:**
 
    ```
-   $ brew install python@3.13 git ffmpeg cairo pango pkg-config
+   $ brew install python@3.13 git cairo pango pkg-config
    ```
 
 3. **LaTeX.** Najjednostavnije je MacTeX (veliki je, oko 5 GB):
@@ -113,7 +188,7 @@ razvoj (`-dev`).
 ```
 $ sudo apt update
 $ sudo apt install python3 python3-venv python3-dev build-essential pkg-config \
-      libcairo2-dev libpango1.0-dev ffmpeg git fonts-dejavu \
+      libcairo2-dev libpango1.0-dev git fonts-dejavu \
       texlive texlive-latex-extra texlive-fonts-recommended lmodern dvisvgm
 ```
 
@@ -121,7 +196,7 @@ $ sudo apt install python3 python3-venv python3-dev build-essential pkg-config \
 
 ```
 $ sudo dnf install python3 python3-devel gcc pkgconf-pkg-config cairo-devel pango-devel \
-      ffmpeg-free git dejavu-sans-fonts texlive-scheme-medium
+      git dejavu-sans-fonts texlive-scheme-medium
 ```
 
 Proveri verziju: `python3 --version` mora biti 3.12 ili 3.13. Ako tvoja distribucija ima samo
@@ -187,7 +262,7 @@ $ pip install "fieldlab @ git+https://github.com/zorban/fieldlab"
 $ python -m fieldlab.doctor
 ```
 
-`doctor` će za Manim, ffmpeg i LaTeX ispisati `[WARN]`; to je u redu dok ne crtaš.
+`doctor` će za Manim i LaTeX ispisati `[WARN]`; to je u redu dok ne crtaš.
 
 ---
 
@@ -430,8 +505,8 @@ In [9]: exit()         # zatvara prozor (i zatvaranje prozora završava prompt)
 `view.theme = "print"` pa `refresh()` pokaže sliku na belom, kakva će biti odštampana, a
 `view.render("slika.svg")` u promptu je snimi.
 
-Prompt traži IPython: `pip install ipython` (u aktivnom okruženju; uz Jupyter je već
-instaliran). Bez njega se otvori samo prozor, uz poruku kako da ga instaliraš.
+Prompt traži IPython, koji automatska instalacija već sadrži. Uz ručnu ga dodaj sa
+`pip install ipython` (u aktivnom okruženju; uz Jupyter je već instaliran). Bez njega se otvori samo prozor, uz poruku kako da ga instaliraš.
 
 Iz Jupyter-a se otvara samo prozor. Ćelija radi dok ne zatvoriš prozor, a prozor se ponekad
 otvori iza pregledača. Prompt možeš
@@ -445,8 +520,8 @@ Prozor radi samo na računaru za kojim sediš (treba mu ekran i OpenGL 3.3). Ako
 U folderu [`examples/`](../examples/README.md) su zadaci iz Zbirke urađeni u FieldLab-u: tačkasta
 naelektrisanja (zadaci 4 i 9), štap (19), kružna kontura (27) i polukrug (28). Svaki primer je
 jedan kratak fajl sa objašnjenjem; ispiše rezultate (proverene prema rešenjima iz Zbirke) i otvori
-prozor sa promptom. Preuzmi ga sa GitHub-a i pokreni, na primer `python zadatak_027.py`; kako se
-primeri preuzimaju piše u [`examples/README.md`](../examples/README.md). Dobra su polazna tačka
+prozor sa promptom. Automatska instalacija ih stavlja u folder `examples/`, a inače ih tu stavi
+`python -m fieldlab.start`. Pokreni, na primer, `python zadatak_027.py`; više o njima piše u [`examples/README.md`](../examples/README.md). Dobra su polazna tačka
 za sličan zadatak.
 
 ---
@@ -486,7 +561,7 @@ Fale paketi za razvoj: na Linux-u ponovo pokreni `apt`/`dnf` komandu iznad, na m
 Virtuelno okruženje nije aktivno, ili VS Code / Jupyter koristi drugi Python. Aktiviraj ga
 ponovo (korak *Virtuelno okruženje*) ili izaberi pravi interpreter / kernel.
 
-**`doctor` kaže da fali `ffmpeg`, `latex` ili `dvisvgm`, a instaliran(a) si ga.**
+**`doctor` kaže da fali `latex` ili `dvisvgm`, a instaliran(a) si ga.**
 Komandna linija ne vidi nove programe dok je ne zatvoriš i ponovo otvoriš. Na Windows-u ponekad
 treba i odjava sa naloga.
 
@@ -502,8 +577,9 @@ Fali LaTeX paket `lmodern` ili podrška za T1 kodiranje: na Debian/Ubuntu
 `sudo apt install lmodern texlive-fonts-recommended`; u MiKTeX-u uključi automatsku instalaciju
 paketa (Windows, korak 3).
 
-**`Permission denied` / `Repository not found` pri instalaciji sa GitHub-a.**
-Dok je repozitorijum privatan, potreban ti je pristup: javi se nastavniku ili asistentu.
+**`404 Not Found` ili `Repository not found` pri instalaciji sa GitHub-a.**
+Proveri da li je adresa tačno prepisana. Ako GitHub nije dostupan, koristi
+[automatsku instalaciju](#automatska-instalacija) iz zip-a: u njemu je i FieldLab.
 
 **`view.window()` javlja `DisplayError`.**
 Prozor ne može da se otvori: nema ekrana (rad preko SSH-a, na serveru, u WSL-u bez desktopa)

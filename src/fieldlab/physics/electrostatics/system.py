@@ -293,7 +293,7 @@ class System:
     def view(self, cross_section=None, *, region=None, legend: bool = True, labels: bool = True,
              axes: bool = True, show_title: bool = True, alphabet: str | None = None,
              text_size: str | float | None = None, theme: str | None = None):
-        """A drawing of this system (needs the ``viz`` extra: Manim CE, ffmpeg and LaTeX).
+        """A drawing of this system (needs the ``viz`` extra: Manim CE and LaTeX).
 
         Example (book problem 4, chapter 1)::
 

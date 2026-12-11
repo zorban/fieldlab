@@ -1,15 +1,17 @@
-"""Skip rendering tests when manim, ffmpeg, LaTeX or OpenGL is missing; shared fixtures."""
+"""Skip rendering tests when manim, LaTeX or OpenGL is missing; shared fixtures."""
 
 import importlib.util
 import shutil
 
 import pytest
 
+from fieldlab.tinytex import use_tinytex
+
+use_tinytex()
 MISSING = [
     name
     for name, ok in (
         ("manim", importlib.util.find_spec("manim") is not None),
-        ("ffmpeg", shutil.which("ffmpeg") is not None),
         ("latex", shutil.which("latex") is not None),
         ("dvisvgm", shutil.which("dvisvgm") is not None),
     )

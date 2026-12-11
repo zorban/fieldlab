@@ -1,0 +1,71 @@
+# Runs the students' installers on clean Windows, macOS and Linux machines.
+# Started by hand (Actions > install > Run workflow): in a private repository every run uses
+# the account's free minutes, and macOS minutes count ten times.
+name: install
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: curl -LsSf https://astral.sh/uv/install.sh | sh
+      - run: ~/.local/bin/uv run --no-project --python 3.13 scripts/student_bundle.py bundle.zip
+        env:
+          PATH: /home/runner/.local/bin:/usr/local/bin:/usr/bin:/bin
+      - run: unzip bundle.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bundle
+          path: fieldlab-install
+
+  install:
+    needs: bundle
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    env:
+      FIELDLAB_NO_PAUSE: "1"
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: bundle
+          path: bundle
+
+      # Twice: the second run must leave a working project as it is.
+      - if: runner.os == 'Windows'
+        shell: cmd
+        run: |
+          call bundle\install.bat || exit /b 1
+          call bundle\install.bat || exit /b 1
+      - if: runner.os != 'Windows'
+        run: |
+          bash bundle/install.sh
+          bash bundle/install.sh
+
+      - name: Draw an example
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          export PATH="$HOME/.local/bin:$PATH"
+          cd ~/fieldlab-project
+          uv run python -m fieldlab.doctor --viz
+          cd examples
+          uv run python -c "import zadatak_004 as z; z.make_view(*z.make_system()).render('../picture.png')"
+
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: result-${{ matrix.os }}
+          path: |
+            ~/fieldlab-project/install.log
+            ~/fieldlab-project/picture.png
+          if-no-files-found: ignore

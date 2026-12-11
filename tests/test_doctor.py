@@ -6,7 +6,7 @@ from importlib import metadata
 
 from fieldlab import doctor
 
-ALL_PROGRAMS = {"ffmpeg", "latex", "dvisvgm"}
+ALL_PROGRAMS = {"latex", "dvisvgm"}
 ALL_PACKAGES = {"numpy", "scipy", "sympy", "manim"}
 
 
@@ -32,7 +32,7 @@ def lines_and_code(viz=False, **env):
 def test_everything_present():
     lines, code = lines_and_code()
     assert code == 0
-    assert len(lines) == 8
+    assert len(lines) == 7
     assert all(line.startswith("[OK]") for line in lines)
 
 
