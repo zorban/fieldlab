@@ -40,6 +40,10 @@ to the page at once, so nothing printed is lost when the worker is ended, and th
 frame, so that a printing loop cannot flood it. The limit of 100 000 characters is applied in the
 worker.
 
+While Python loads, the worker keeps a timer ticking. Without it, WebKit sometimes does not wake the
+worker after compiling a piece of Python, and loading stops for good (8 of 240 loads in a test; 0 of 240
+with the timer).
+
 **D3. A run is a fresh script.** The worker compiles the program with the file name `program.py`
 and executes it in a new module registered as `__main__`, then restores `fieldlab.settings` to the
 page's defaults. Formulas already integrated stay cached, which changes no result. The traceback is

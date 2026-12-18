@@ -7,8 +7,8 @@
 
 const PYODIDE = "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/";
 const PACKAGES = ["numpy", "scipy", "sympy", "contourpy"];
-// Python, its library and list of packages; the packages with mpmath and OpenBLAS; FieldLab
-const DOWNLOADS = 4 + PACKAGES.length + 1;
+// Python, its library and list of packages; the packages and mpmath; FieldLab, runner.py, site.json
+const DOWNLOADS = 3 + PACKAGES.length + 1 + 3;
 
 let runner = null;
 
@@ -60,4 +60,10 @@ self.onmessage = ({ data }) => {
   }
 };
 
-load().catch((error) => postMessage({ type: "failed", reason: String(error).slice(0, 500) }));
+// Python is compiled in over a hundred pieces. WebKit (Safari's engine) sometimes does not wake the
+// worker when one of them is ready, and loading then stops for good: 8 of 240 visits in a test. Any
+// timer wakes it, so one ticks while Python loads: 0 of 240.
+const awake = setInterval(() => {}, 250);
+load()
+  .catch((error) => postMessage({ type: "failed", reason: String(error).slice(0, 500) }))
+  .finally(() => clearInterval(awake));
