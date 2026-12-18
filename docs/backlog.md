@@ -51,11 +51,27 @@ What was checked on 2026-12-18:
   axes, legend) without any Manim objects. With Manim blocked, the README's example took 0.02 s.
   Only the check in `System.view()` refuses to work without Manim.
 - Pyodide 314.0.8 (Python 3.14) includes numpy, scipy, sympy and contourpy, everything FieldLab needs
-  besides Manim. FieldLab itself has not been run in it yet.
+  besides Manim.
+
+**FieldLab runs in the browser** (tried the same day with Pyodide 314.0.8, in Node and in headless
+Chrome on a fast desktop):
+
+- The five gallery examples print the same results as on a computer, and their pictures have the
+  same coordinates up to rounding.
+- First visit: 28 MB to download (scipy is half of it), ready in 14 s on a fast connection. Next
+  visit: 6 s, from the browser's cache. All five examples together then take under 1 s.
+- One thing needs changing: formulas for non-uniform charge are integrated in a separate process
+  (`symint.py`), which a browser does not have, so they come out as numbers only. Integrating in the
+  same process, with a profiling hook that stops at the time limit, worked in a trial: every formula
+  test passed, and a hard integral stopped on time.
+- Such formulas are slower there: two tests with a linear charge density took 6 to 8 times as long
+  as on the same computer. With the 5 s limit, a slow laptop may get only the number.
+- Not tried: a phone, an older laptop, Firefox, Safari.
 
 **Steps**
 
-- [ ] Try FieldLab in Pyodide: does it import, how long is the first visit, are the results the same
+- [x] Try FieldLab in Pyodide: does it import, how long is the first visit, are the results the same
+- [ ] Integrate formulas in the same process where there are no processes (`symint.py`)
 - [ ] Let a view be created and computed without Manim, and export it as JSON
 - [ ] Draw that JSON in the browser: 3D with the mouse, cross-sections, legend, labels
 - [ ] The page: editor, Run, printed results, error messages, the gallery's examples to start from,
