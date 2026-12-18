@@ -12,6 +12,7 @@ import importlib.util
 import json
 import os
 import threading
+import warnings
 from pathlib import Path
 
 import pytest
@@ -43,6 +44,33 @@ def site(tmp_path_factory):
     server.shutdown()
 
 
+# why the browser has no WebGL 2, or null when it has it
+NO_WEBGL = """() => {
+    const canvas = document.createElement('canvas');
+    let reason = 'no reason given';
+    canvas.addEventListener('webglcontextcreationerror', (e) => { reason = e.statusMessage; });
+    return canvas.getContext('webgl2') ? null : reason;
+}"""
+
+
+def launch(kind, options, tries=3):
+    """Start the browser, again if it came without WebGL.
+
+    On GitHub's computers, which have no graphics card, Firefox sometimes does. This looks at an
+    empty tab, so it cannot hide a fault of the page.
+    """
+    for left in reversed(range(tries)):
+        started = kind.launch(**options)
+        tab = started.new_page()
+        reason = tab.evaluate(NO_WEBGL)
+        tab.close()
+        if reason is None or not left:
+            return started      # without it, the first test ends the run with the page's message
+        warnings.warn(f"{BROWSER} started without WebGL 2 ({reason}); starting it again",
+                      stacklevel=2)
+        started.close()
+
+
 @pytest.fixture(scope="session")
 def browser():
     from playwright.sync_api import Error, sync_playwright
@@ -54,7 +82,7 @@ def browser():
         if BROWSER == "chrome":
             options["channel"] = "chrome"
         try:
-            started = kind.launch(**options)
+            started = launch(kind, options)
         except Error as err:
             if os.environ.get("CI"):
                 raise
