@@ -42,7 +42,8 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - run: uv sync --group online
       - run: uv run --group online playwright install --with-deps ${{ matrix.browser }}
-      - run: uv run --group online pytest tests/online tests/viz_geometry/test_online.py tests/test_online_site.py tests/test_online_runner.py
+      # without a screen, if only a virtual one, Firefox has no WebGL on a computer with no graphics card
+      - run: xvfb-run -a uv run --group online pytest --maxfail=5 tests/online tests/viz_geometry/test_online.py tests/test_online_site.py tests/test_online_runner.py
       - if: always()
         uses: actions/upload-artifact@v7
         with:

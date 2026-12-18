@@ -97,7 +97,9 @@ class Page:
 
     def state(self, *names, timeout=READY):
         wanted = ", ".join(f'body[data-state="{n}"]' for n in names)
-        self.tab.wait_for_selector(wanted, timeout=timeout)
+        self.tab.wait_for_selector(f"{wanted}, #unsupported:not([hidden])", timeout=timeout)
+        if self.tab.is_visible("#unsupported"):     # at once, not after every test's time limit
+            pytest.exit(f"{BROWSER}: {self.tab.inner_text('#unsupported')}", returncode=1)
 
     def write(self, source):
         self.tab.evaluate("text => { fieldlab.editor.text = text }", source)
