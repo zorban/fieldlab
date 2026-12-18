@@ -32,11 +32,12 @@
 
 ## 5. Publishing
 
-- [ ] 5.1 `.github/workflows/online.yml` (D11), with Chromium, Firefox and WebKit; verify a run by hand builds and passes its tests
-- [ ] 5.2 The user turns on GitHub Pages; verify `https://zorban.github.io/fieldlab/` runs the first program
-- [ ] 5.3 The user tries the page on a phone; note the model, the loading time and any problem here
-- [ ] 5.4 Links in `README.md` and `docs/instalacija.md`, the README's development section (building and serving the site), `docs/backlog.md` (idea 2 done, the share link as a new idea) and version 0.11.0.dev0 in `pyproject.toml` and `uv.lock`; verify the links open and `uv lock --check` passes
+- [x] 5.1 `.github/workflows/online.yml` (D11), with Chromium, Firefox and WebKit; verify a run by hand builds and passes its tests
+- [x] 5.2 The user turns on GitHub Pages; verify `https://zorban.github.io/fieldlab/` runs the first program
+- [x] 5.3 The user tries the page on a phone; note the model, the loading time and any problem here
+  - Result (2026-12-18): the user tried it on a phone and everything works. The model and the loading time were not noted.
+- [x] 5.4 Links in `README.md` and `docs/instalacija.md`, the README's development section (building and serving the site), `docs/backlog.md` (idea 2 done, the share link as a new idea) and version 0.11.0.dev0 in `pyproject.toml` and `uv.lock`; verify the links open and `uv lock --check` passes
 
 ## 6. Final check
 
-- [ ] 6.1 `uv run pytest`, `uv run pytest -m slow`, `uv run pytest tests/online`, `uv run ruff check` and `openspec validate fieldlab-online --strict` all pass
+- [x] 6.1 `uv run pytest`, `uv run pytest -m slow`, `uv run pytest tests/online`, `uv run ruff check` and `openspec validate fieldlab-online --strict` all pass

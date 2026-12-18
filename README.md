@@ -5,7 +5,7 @@ field in 3D.**
 
 ![Three point charges, their field lines and the force on Q₃, with the camera going around them](docs/images/three_charges.gif)
 
-**[Install](#install)** · **[Uputstvo na srpskom](docs/instalacija.md)** · [First program](#first-program) ·
+**[Try it online](https://zorban.github.io/fieldlab/)** · **[Install](#install)** · **[Uputstvo na srpskom](docs/instalacija.md)** · [First program](#first-program) ·
 [Examples](#examples) · [What it can do](#what-it-can-do) · [Drawing guide](docs/drawing.md) ·
 [Development](#development)
 
@@ -20,6 +20,10 @@ you don't need to know.
 | ![Field lines and equipotentials of a charged rod](examples/slike/zadatak_019.png) | ![Field lines and equipotentials of a ring, in cross-section](examples/slike/zadatak_027.png) | ![Field of a semicircle in 3D](examples/slike/zadatak_028.png) |
 
 ## Install
+
+**Without installing anything:** [FieldLab online](https://zorban.github.io/fieldlab/) runs your program in
+the browser, also on a phone, and shows the results and a picture you can turn. Its texts are in
+Serbian. For images and videos made with Manim, install FieldLab.
 
 One command installs everything (uv, Python 3.13, FieldLab with Manim, IPython and TinyTeX, a small
 LaTeX) and makes a project folder, `~/fieldlab-project`, with a first program and the examples. It

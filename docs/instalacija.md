@@ -2,6 +2,10 @@
 
 Ovo uputstvo te vodi od praznog računara do prvog računa i prvog 3D crteža.
 
+**Želiš prvo da probaš?** [FieldLab online](https://zorban.github.io/fieldlab/) radi u pregledaču, i na
+telefonu, bez instalacije: napišeš program, pokreneš ga i okrećeš sliku. Za slike i video zapise u
+fajlu potrebna je instalacija.
+
 ## Automatska instalacija
 
 Jedna skripta instalira sve: Python, FieldLab, Manim (crtanje), IPython i mali LaTeX (TinyTeX).

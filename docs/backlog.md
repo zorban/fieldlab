@@ -6,7 +6,8 @@ Ideas for improving FieldLab, and where each one stands. The phases of the libra
 | # | Idea | Status | Added |
 |---|---|---|---|
 | 1 | [Better README](#1-better-readme) | done | 2026-12-18 |
-| 2 | [FieldLab online](#2-fieldlab-online) | planned | 2026-12-18 |
+| 2 | [FieldLab online](#2-fieldlab-online) | done | 2026-12-18 |
+| 3 | [A link that shares a program](#3-a-link-that-shares-a-program) | idea | 2026-12-18 |
 
 **Status:** `idea` (written down) → `planned` (has an [OpenSpec](../openspec/) change, linked from
 the idea) → `done`, or `dropped` with the reason. To add an idea, give it the next number, a row in
@@ -23,12 +24,12 @@ what they need.
       (`scripts/readme_media.py` makes it), and pictures from the gallery
 - [x] A short table of contents under it: install, the guide in Serbian, examples
 - [x] The long reference on drawing and the window moved to [drawing.md](drawing.md)
-- [ ] A link to the online version in the table of contents, once it exists (idea 2)
+- [x] A link to the online version in the table of contents (idea 2)
 
 ## 2. FieldLab online
 
-Planned in [fieldlab-online](../openspec/changes/fieldlab-online/proposal.md): option A, open to
-everyone, on GitHub Pages. The steps are followed there.
+Done: <https://zorban.github.io/fieldlab/>, option A below, open to everyone, on GitHub Pages. How it was built is in
+[fieldlab-online](../openspec/changes/archive/2026-12-18-fieldlab-online/proposal.md).
 
 A page where a student types a program, presses Run, and sees the results and a 3D view that turns
 with the mouse. Nothing to install, so it is the quickest way to try FieldLab, and it works on a
@@ -69,7 +70,14 @@ Chrome on a fast desktop):
   test passed, and a hard integral stopped on time.
 - Such formulas are slower there: two tests with a linear charge density took 6 to 8 times as long
   as on the same computer. With the 5 s limit, a slow laptop may get only the number.
-- Not tried: a phone, an older laptop, Firefox, Safari.
+- Not tried then: a phone, an older laptop, Firefox, Safari. Since then the tests run in Chromium,
+  Firefox and WebKit (Safari's engine), and the page works on a phone.
 
-**Left for later:** a link that shares a program, and option B for real Manim videos. If B is built:
+**Left for later:** sharing a program (idea 3), and option B for real Manim videos. If B is built:
 which limits, and what does the page say when the computer is off?
+
+## 3. A link that shares a program
+
+On FieldLab online, a button that copies a link which opens the page with the student's own program
+in the editor, to send to a colleague or a teacher. The program can be in the link itself, after the
+`#`, so nothing is stored on a server and the page stays plain files.
