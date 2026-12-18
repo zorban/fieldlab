@@ -29,5 +29,6 @@
 - [x] 4.4 Run `install.yml` on GitHub: Windows, macOS and Linux pass
   - Result: all pass in run 48780274208, on Windows also for a user called Đorđe Šćepanović. The macOS machine already had Homebrew and Xcode, which hid the problem in 4.6.
 - [x] 4.6 Run the bundle in a macOS 14 virtual machine on Intel, with Xcode hidden and an empty home folder; replace Homebrew with our own pycairo (D6)
-- [ ] 4.7 Run `install.yml` again: Apple Silicon and Intel Macs with Xcode hidden
+- [x] 4.7 Run `install.yml` again: Apple Silicon and Intel Macs with Xcode hidden
+  - Result: all four pass in run 48809476770 (macOS 26 on Apple Silicon, macOS 15 on Intel, Windows, Linux). The interactive window is untested on macOS.
 - [ ] 4.5 The user tries the bundle on a student's Windows computer
