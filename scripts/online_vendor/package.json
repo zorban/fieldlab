@@ -1,0 +1,19 @@
+{
+  "name": "fieldlab-online-vendor",
+  "private": true,
+  "description": "The libraries FieldLab online uses, bundled by ../online_vendor.sh into web/vendor/",
+  "type": "module",
+  "dependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/lang-python": "6.2.1",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.3",
+    "@lezer/highlight": "1.2.5",
+    "katex": "0.19.1",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

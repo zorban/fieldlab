@@ -1,0 +1,151 @@
+:root {
+  color-scheme: light dark;
+  --page: #f4f5f7;
+  --panel: #ffffff;
+  --text: #1b1f27;
+  --quiet: #5b6472;
+  --edge: #d5d9e0;
+  --accent: #1565c0;
+  --on-accent: #ffffff;
+  --error: #b3261e;
+  --error-back: #fdecea;
+  --line: #eef2f9;
+  --keyword: #7b3fa0;
+  --string: #2e6b34;
+  --number: #a14a00;
+  --comment: #69717f;
+  --mono: ui-monospace, "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #14171c;
+    --panel: #1c2027;
+    --text: #e6e8ec;
+    --quiet: #a0a8b5;
+    --edge: #353b46;
+    --accent: #7ab4f5;
+    --on-accent: #0d1a29;
+    --error: #ff9c94;
+    --error-back: #3a1f1e;
+    --line: #232935;
+    --keyword: #cf9bea;
+    --string: #93cf99;
+    --number: #f0a868;
+    --comment: #8d96a5;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 16px/1.45 system-ui, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+}
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding: 12px 20px;
+}
+h1 { margin: 0; font-size: 1.25rem; }
+h1 span { font-weight: 400; color: var(--quiet); }
+nav { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+footer { padding: 4px 20px 20px; color: var(--quiet); font-size: 0.875rem; }
+.notice { margin: 0 20px 12px; padding: 2px 16px; border: 1px solid var(--error); background: var(--error-back); border-radius: 6px; }
+
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 20px;
+  padding: 0 20px;
+}
+section { min-width: 0; }
+.picture { position: sticky; top: 12px; align-self: start; }
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+button, select {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.9375rem;
+}
+button { cursor: pointer; }
+button:disabled { color: var(--quiet); opacity: 0.6; cursor: default; }
+button.main { border-color: var(--accent); background: var(--accent); color: var(--on-accent); font-weight: 600; }
+.examples { display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 200px; color: var(--quiet); font-size: 0.9375rem; }
+.examples select { min-width: 0; flex: 1; text-overflow: ellipsis; }
+
+#editor { margin: 10px 0; border: 1px solid var(--edge); border-radius: 6px; background: var(--panel); overflow: hidden; }
+.cm-editor { max-height: 60vh; font-size: 14px; }
+.cm-editor.cm-focused { outline: none; }
+#editor:focus-within { border-color: var(--accent); }
+.cm-scroller { min-height: 260px; font-family: var(--mono) !important; line-height: 1.5 !important; }
+.cm-editor .cm-gutters { border: 0; background: transparent; color: var(--quiet); }
+.cm-editor .cm-content { caret-color: var(--text); }
+.cm-editor .cm-cursor { border-left-color: var(--text); }
+.cm-editor .cm-activeLine, .cm-editor .cm-activeLineGutter { background: var(--line); }
+.cm-editor .cm-errorLine { background: var(--error-back); box-shadow: inset 3px 0 var(--error); }
+.tok-keyword { color: var(--keyword); }
+.tok-string { color: var(--string); }
+.tok-number, .tok-bool { color: var(--number); }
+.tok-comment { color: var(--comment); }
+
+#status { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; min-height: 28px; color: var(--quiet); font-size: 0.9375rem; }
+#progress { width: 120px; accent-color: var(--accent); }
+#output { max-height: 50vh; overflow: auto; font-family: var(--mono); font-size: 14px; }
+#output pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+#output .warning, #output .limit { margin: 8px 0; color: var(--quiet); }
+#output .error { margin: 8px 0; padding: 10px 12px; border-left: 3px solid var(--error); background: var(--error-back); }
+#output .error p { margin: 0 0 6px; overflow-wrap: anywhere; }
+#output .error strong { color: var(--error); }
+#output details pre { margin-top: 6px; }
+
+#tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+[aria-selected="true"], #controls [aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+#stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 6px;
+  background: #000;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#stage.live { touch-action: none; cursor: grab; }
+#stage canvas { display: block; position: absolute; inset: 0; }
+#empty { display: grid; place-content: center; height: 100%; margin: 0; padding: 20px; text-align: center; color: #a0a8b5; }
+#stage .label, #stage .title { position: absolute; top: 0; left: 0; white-space: nowrap; line-height: 1.1; pointer-events: none; }
+#stage .label { will-change: transform; }
+#stage .title { right: 0; text-align: center; white-space: normal; }
+.katex { font-size: 1em !important; line-height: 1.1 !important; }
+.legend { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: center; line-height: 1.25; pointer-events: none; }
+#stage .legend { position: absolute; }
+.legend i { display: block; }
+#legend-below { margin: 8px 0; }
+#legend-below .legend { padding: 8px 12px; border-radius: 6px; }
+#controls { margin-top: 10px; }
+#controls button { min-height: 32px; padding: 0 10px; font-size: 0.875rem; }
+#controls [aria-pressed="false"] { text-decoration: line-through; color: var(--quiet); }
+#help { margin: 8px 0 0; color: var(--quiet); font-size: 0.875rem; }
+
+@media (max-width: 900px) {
+  main { grid-template-columns: minmax(0, 1fr); padding: 0 12px; }
+  header, footer { padding-left: 12px; padding-right: 12px; }
+  .picture { position: static; }
+  .cm-editor { max-height: 50vh; font-size: 16px; } /* smaller text makes iPhones zoom in */
+  button, select { min-height: 42px; }
+}
+@media (max-width: 600px) {
+  #stage { aspect-ratio: 1; }
+}

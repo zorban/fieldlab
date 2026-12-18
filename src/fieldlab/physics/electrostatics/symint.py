@@ -8,6 +8,9 @@ Results are cached, so asking again in a notebook is immediate.
 On Windows and macOS the worker is started with "spawn", which re-imports the user's script:
 scripts must keep their code under ``if __name__ == "__main__":``. If the worker cannot start,
 :func:`integrate` returns None and results fall back to numeric only.
+
+In a web browser there are no processes. There the integral runs in this one, and a profiling hook,
+which Python calls at every function call, stops it at the time limit (fieldlab-online design D9).
 """
 
 from __future__ import annotations
@@ -15,6 +18,7 @@ from __future__ import annotations
 import atexit
 import contextlib
 import multiprocessing as mp
+import sys
 import time
 from multiprocessing.connection import Connection
 
@@ -23,6 +27,8 @@ import sympy
 from fieldlab import settings
 
 _cache: dict[tuple[str, str], sympy.Expr | None] = {}
+#: Whether Python can start processes here (not in a web browser).
+HAS_PROCESSES = sys.platform != "emscripten"
 _STARTUP_TIMEOUT = 60.0  # seconds a fresh worker may take to import sympy before we give up
 
 
@@ -42,6 +48,24 @@ def _integrate_here(expr, limits):
         if not result.has(sympy.Integral):
             return result
     return None
+
+
+class _TooSlow(BaseException):
+    """Stops an integral in this process; not an Exception, which sympy would catch."""
+
+
+def _integrate_until(deadline: float, expr, limits):
+    """:func:`_integrate_here`, stopped with :class:`_TooSlow` at ``deadline``."""
+    def hook(frame, event, arg):
+        if time.monotonic() > deadline:
+            raise _TooSlow
+
+    before = sys.getprofile()
+    sys.setprofile(hook)
+    try:
+        return _integrate_here(expr, limits)
+    finally:
+        sys.setprofile(before)
 
 
 def _serve(conn: Connection) -> None:
@@ -159,6 +183,12 @@ def integrate(expr, *limits, timeout: float | None = None) -> sympy.Expr | None:
         deadline = min(deadline, _deadline)
     if deadline <= time.monotonic():
         return None
+    if not HAS_PROCESSES:
+        try:
+            _cache[key] = _integrate_until(deadline, expr, limits)
+        except _TooSlow:
+            return None
+        return _cache[key]
     worker = _get_worker()
     if worker is None:
         return None

@@ -1,5 +1,6 @@
 """Time-limited symbolic integration (design D17)."""
 
+import sys
 import time
 
 import pytest
@@ -63,3 +64,33 @@ def test_default_time_limit_comes_from_settings(monkeypatch):
     start = time.monotonic()
     assert symint.integrate(x**5, (x, 0, 1)) is None
     assert time.monotonic() - start < 0.5
+
+
+# -- without processes, as in a web browser (fieldlab-online design D9) ---------------------------
+@pytest.fixture
+def no_processes(monkeypatch):
+    symint.shutdown()
+    monkeypatch.setattr(symint, "HAS_PROCESSES", False)
+
+
+def test_in_this_process_the_formulas_are_the_same(no_processes):
+    a = Param("a", 2.0).expr
+    row = sympy.ImmutableMatrix([[x, a * x**2]])
+    assert symint.integrate(row, (x, 0, 1), timeout=60) == sympy.ImmutableMatrix(
+        [[sympy.Rational(1, 2), a / 3]])
+    assert symint.worker_pid() is None
+
+
+def test_in_this_process_a_hard_integral_stops_at_the_limit(no_processes):
+    before = sys.getprofile()
+    start = time.monotonic()
+    assert symint.integrate(HARD, (x, 0, 1), timeout=1.0) is None
+    assert time.monotonic() - start < 1.0 + 0.5
+    assert sys.getprofile() is before
+    assert symint.integrate(x**3, (x, 0, 1), timeout=60) == sympy.Rational(1, 4)
+
+
+def test_on_a_computer_the_worker_is_used():
+    assert symint.HAS_PROCESSES
+    symint.integrate(x**7, (x, 0, 1), timeout=60)
+    assert symint.worker_pid() is not None

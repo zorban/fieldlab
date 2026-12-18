@@ -20,7 +20,9 @@ import numpy as np
 from fieldlab.viz import require_manim, style
 from fieldlab.viz import shapes as sh
 from fieldlab.viz.labels import si_tex
+from fieldlab.viz.mapping import Mapper, on_a_body
 from fieldlab.viz.style import (
+    ARROW_TIP_LENGTH,
     AXIS_LABEL_SIZE,
     LEGEND_SIZE,
     NAME_SIZE,
@@ -38,8 +40,6 @@ OPENGL_TEXT_ANTI_ALIAS = 0.25
 #: OpenGL's camera angle θ is measured from a different axis than Cairo's (degrees to add).
 OPENGL_THETA_OFFSET = 90.0
 LAYER_SECONDS = 1.2
-#: Manim's default arrow tip length, which also caps a tip (a thick layer needs longer ones).
-ARROW_TIP_LENGTH = 0.35
 #: Legend rows wider than this (scene units, at the medium text size) are wrapped onto more
 #: lines; with a larger text size it grows, up to LEGEND_MAX_FRAME of the frame's width.
 LEGEND_MAX_WIDTH = 3.0
@@ -99,30 +99,6 @@ def _outlined(m, mob, background: str):
     if not _uses_opengl(m):
         mob.set_stroke(background, width=4, background=True)
     return mob
-
-
-class _Mapper:
-    """Metres → scene coordinates (3D, or the plane's two axes for a cross-section)."""
-
-    def __init__(self, computed):
-        self.region = computed.region
-        self.plane = computed.plane
-
-    def __call__(self, P):
-        P = np.atleast_2d(np.asarray(P, dtype=float))
-        Q = self.region.to_scene(P)
-        if self.plane is None:
-            return Q
-        i, j = self.plane.in_plane
-        out = np.zeros_like(Q)
-        out[:, 0], out[:, 1] = Q[:, i], Q[:, j]
-        return out
-
-    def one(self, p):
-        return self(p)[0]
-
-    def length(self, metres):
-        return metres * self.region.scale
 
 
 def build_scene_class(view):
@@ -201,7 +177,7 @@ def _thin_text_anti_alias(renderer) -> None:
 class _Builder:
     def __init__(self, m, computed, scene, three_d):
         self.m, self.c, self.scene, self.three_d = m, computed, scene, three_d
-        self.map = _Mapper(computed)
+        self.map = Mapper(computed)
         self.opengl = _uses_opengl(m)
         #: the view's text size factor (1 = medium, design D6)
         self.k = computed.text_scale
@@ -314,53 +290,42 @@ class _Builder:
         m, c = self.m, self.c
         group, labels, ticks = m.VGroup(), [], []
         origin = np.clip(np.zeros(3), c.region.lo, c.region.hi)
-        tick = 0.06
+        tick = style.TICK_HALF_LENGTH
         for axis in c.axes:
             a = origin.copy()
             b = origin.copy()
             a[axis.index], b[axis.index] = axis.lo, axis.hi
             start, end = self.map.one(a), self.map.one(b)
-            arrow = m.Arrow(start, end, buff=0, stroke_width=2, color=self.p.axes,
-                            max_tip_length_to_length_ratio=0.03)
+            arrow = m.Arrow(start, end, buff=0, stroke_width=style.AXIS_WIDTH,
+                            color=self.p.axes,
+                            max_tip_length_to_length_ratio=style.AXIS_TIP_RATIO)
             group.add(self._crossed(arrow, arrow.get_tip(), end - start, end))
             for t, text in zip(axis.ticks, axis.tick_labels, strict=True):
                 p = origin.copy()
                 p[axis.index] = t
                 q = self.map.one(p)
-                label_it = not self._on_a_body(q) and not (t == 0 and axis is not c.axes[0])
+                label_it = not (on_a_body(c.bodies, self.map, q)
+                                or (t == 0 and axis is not c.axes[0]))
                 other = 1 if (self.three_d and axis.index == 0) or (
                     not self.three_d and axis is c.axes[0]) else 0
                 off = np.zeros(3)
                 off[other] = -tick
-                group.add(m.Line(q - off, q + off, stroke_width=2, color=self.p.axes))
+                group.add(m.Line(q - off, q + off, stroke_width=style.AXIS_WIDTH,
+                                 color=self.p.axes))
                 if not label_it:
                     continue    # "0" once at the origin; nothing hidden under a charge
                 lab = _outlined(m, m.MathTex(text, font_size=TICK_SIZE * self.k,
                                              color=self.p.axes), self.p.background)
-                lab.move_to(q + (1 + 2.5 * self.k) * off)
+                lab.move_to(q + (1 + style.TICK_LABEL_GAP * self.k) * off)
                 ticks.append(lab)
             end = self.map.one(b)
             direction = end - self.map.one(a)
             direction /= np.linalg.norm(direction)
             lab = m.MathTex(axis.label_tex, font_size=AXIS_LABEL_SIZE * self.k,
                             color=self.p.axes)
-            lab.move_to(end + 0.45 * self.k * direction)
+            lab.move_to(end + style.AXIS_LABEL_GAP * self.k * direction)
             labels.append(lab)
         return group, labels, ticks
-
-    def _on_a_body(self, q, clearance=0.25):
-        """Whether scene point ``q`` lies on (or right next to) a compact body."""
-        for shape in self.c.bodies:
-            for p in shape.primitives:
-                if isinstance(p, sh.Dot):
-                    center, radius = p.position, p.radius
-                elif isinstance(p, sh.SolidBall | sh.FilledDisc):
-                    center, radius = p.center, p.radius
-                else:
-                    continue
-                if np.linalg.norm(self.map.one(center) - q) < self.map.length(radius) + clearance:
-                    return True
-        return False
 
     def body(self, shape):
         m = self.m
@@ -382,18 +347,21 @@ class _Builder:
                 pts = np.vstack([p.points, p.points[:1]]) if p.closed else p.points
                 vals = np.concatenate([p.values, p.values[:1]]) if p.closed else p.values
                 if p.scale is None:
-                    group.add(self._polyline(pts, self.p.charge_color(vals[0]), 7, p.opacity))
+                    group.add(self._polyline(pts, self.p.charge_color(vals[0]),
+                                             style.BODY_WIDTH, p.opacity))
                 else:
                     for k in range(len(pts) - 1):
                         color = self.p.charge_color((vals[k] + vals[k + 1]) / 2, p.scale)
-                        group.add(self._polyline(pts[k:k + 2], color, 7, p.opacity))
+                        group.add(self._polyline(pts[k:k + 2], color, style.BODY_WIDTH,
+                                                 p.opacity))
             elif isinstance(p, sh.Mesh):
                 V = self.map(p.vertices)
                 ops = p.face_opacities()
                 for tri, value, op in zip(p.triangles, p.values, ops, strict=True):
                     face = m.ThreeDVMobject() if self.three_d else self._vmobject()
                     face.set_points_as_corners([V[tri[0]], V[tri[1]], V[tri[2]], V[tri[0]]])
-                    face.set_fill(self.p.charge_color(value, p.scale), opacity=0.8 * op)
+                    face.set_fill(self.p.charge_color(value, p.scale),
+                                  opacity=style.MESH_OPACITY * op)
                     face.set_stroke(width=0)
                     group.add(face)
             elif isinstance(p, sh.SolidBall):
@@ -434,13 +402,13 @@ class _Builder:
                 # arrows at given points keep the heads of shorter arrows (tip_length)
                 head = length if layer.tip_length is None else min(length, layer.tip_length)
                 a = self._arrow(p, d * length, self.p.magnitude_color(t), WIDTHS["vectors"] * w,
-                                o, tip=0.35 * self.map.length(head) * w)
+                                o, tip=style.VECTOR_TIP_RATIO * self.map.length(head) * w)
                 if a is not None:
                     group.add(a)
         elif layer.kind == "lines":
             for line in layer.lines:
                 group.add(self._polyline(line, self.p.lines, WIDTHS["lines"] * w, o))
-            size = 0.025 * self.c.region.size * self.c.region.scale * w
+            size = style.LINE_ARROW * self.c.region.size * self.c.region.scale * w
             for pos, d in layer.arrows:
                 tri = self._triangle(pos, d * 1e-3 * self.c.region.size, size, self.p.lines,
                                      o)
@@ -459,11 +427,11 @@ class _Builder:
             for arrow in layer.arrows:
                 if arrow.zero:
                     labels.append(self._label("F = 0", arrow.start + np.array(
-                        [0, 0.06 * self.c.region.size, 0]), color=self.p.force,
+                        [0, style.ZERO_FORCE_LABEL * self.c.region.size, 0]), color=self.p.force,
                         opacity=o, away_from=self.map.one(arrow.start)))
                     continue
                 a = self._arrow(arrow.start, arrow.vector, self.p.force,
-                                WIDTHS["forces"] * w, o, tip=0.3 * w)
+                                WIDTHS["forces"] * w, o, tip=style.FORCE_TIP * w)
                 if a is not None:
                     group.add(a)
                 for _, comp in arrow.components:
@@ -473,13 +441,13 @@ class _Builder:
                     group.add(m.DashedLine(s, e, stroke_width=WIDTHS["components"] * w,
                                            color=self.p.force).set_stroke(opacity=o))
                     tri = self._triangle(arrow.start + comp, comp,
-                                         0.18 * w, self.p.force, o)
+                                         style.COMPONENT_TIP * w, self.p.force, o)
                     if tri is not None:
                         group.add(tri)
-                tip = arrow.start + arrow.vector * 1.12
+                tip = arrow.start + arrow.vector * style.FORCE_LABEL_REACH
                 if w > 1:
                     # a thick arrow's wider tip: the label moves out by the extra half width
-                    extra = (w - 1) * 0.3 / 2 / self.c.region.scale
+                    extra = (w - 1) * style.FORCE_TIP / 2 / self.c.region.scale
                     tip = tip + arrow.vector / np.linalg.norm(arrow.vector) * extra
                 labels.append(self._label(rf"\vec F_{{{arrow.name_tex}}}", tip,
                                           color=self.p.force, opacity=o,
@@ -487,14 +455,10 @@ class _Builder:
         elif layer.kind == "point":
             # the layer's opacity times the projection fade of a point outside the plane
             opacity = o * (style.PROJECTION_OPACITY if layer.faded else 1.0)
-            group.add(m.Dot(self.map.one(layer.position), radius=0.05,
+            group.add(m.Dot(self.map.one(layer.position), radius=style.POINT_DOT_RADIUS,
                             color=self.p.point).set_opacity(opacity))
             labels.append(self._point_label(layer, opacity))
         return group, labels
-
-    #: label offsets around a marked point, in the order tried (today's first), as signs along
-    #: the two axes of the picture's plane (x and y in 3D)
-    POINT_LABEL_SIGNS = ((1, 1), (-1, 1), (1, -1), (-1, -1))
 
     def _point_label(self, layer, opacity):
         """A point's label beside its dot; when a field-vector arrow starts at the point, on the
@@ -504,9 +468,10 @@ class _Builder:
         anchor = self.map.one(P)
         arrows = self._arrows_at(P)
         best, best_distance = None, -1.0
-        for si, sj in self.POINT_LABEL_SIGNS:
+        reach = style.POINT_LABEL_OFFSET * self.c.region.size
+        for si, sj in style.POINT_LABEL_SIGNS:
             off = np.zeros(3)
-            off[i], off[j] = si * 0.04 * self.c.region.size, sj * 0.04 * self.c.region.size
+            off[i], off[j] = si * reach, sj * reach
             label = self._label(layer.name_tex, P + off, opacity=opacity, away_from=anchor)
             if not arrows:
                 return label

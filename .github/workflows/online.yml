@@ -1,0 +1,76 @@
+# Tests the web page FieldLab online in three browsers and publishes it on GitHub Pages:
+# https://zorban.github.io/fieldlab/ (Settings > Pages > Source must be "GitHub Actions").
+# When a test fails nothing is published, and the page that is there stays.
+name: online
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "web/**"
+      - "src/**"
+      - "examples/**"
+      - "scripts/online_site.py"
+      - "tests/online/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - ".github/workflows/online.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: online
+  cancel-in-progress: false
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      FIELDLAB_BROWSER: ${{ matrix.browser }}
+      FIELDLAB_PICTURES: pictures
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: uv sync --group online
+      - run: uv run --group online playwright install --with-deps ${{ matrix.browser }}
+      - run: uv run --group online pytest tests/online tests/viz_geometry/test_online.py tests/test_online_site.py tests/test_online_runner.py
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: pictures-${{ matrix.browser }}
+          path: pictures
+          if-no-files-found: ignore
+
+  publish:
+    needs: test
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - run: uv run --no-project --python 3.13 scripts/online_site.py
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/online
+      - id: deploy
+        uses: actions/deploy-pages@v5

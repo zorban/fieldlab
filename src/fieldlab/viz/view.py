@@ -18,7 +18,7 @@ import numpy as np
 from fieldlab.errors import FieldLabWarning, InvalidInputError, ReferenceRequiredError
 from fieldlab.physics.electrostatics.system import REFERENCE_MESSAGE
 from fieldlab.symbolic import as_point
-from fieldlab.viz import labels, render_folder, require_manim, shapes, style
+from fieldlab.viz import labels, online, render_folder, require_manim, shapes, style
 from fieldlab.viz.geometry import contours, forces, lines, vectors
 from fieldlab.viz.region import (
     AXES,
@@ -251,7 +251,8 @@ class View:
                  labels: bool = True, axes: bool = True, show_title: bool = True,
                  alphabet: str | None = None, text_size: str | float | None = None,
                  theme: str | None = None):
-        require_manim()
+        if not online.connected():      # a web page draws without Manim
+            require_manim()
         self.system = system
         self._check_not_empty()
         self._show_axes = _check_switch("axes", axes)
@@ -669,14 +670,19 @@ class View:
     def scene_class(self):
         """A Manim scene class that draws this view exactly as :meth:`render` does. Subclass it,
         call ``super().construct()``, and add your own animations after the view's."""
+        if online.connected():
+            raise online.files_need_a_computer("view.scene_class()")
         from fieldlab.viz.scene import build_scene_class
 
         return build_scene_class(self)
 
-    def show(self, open: bool = True) -> Path:
+    def show(self, open: bool = True) -> Path | None:
         """Render a quick low-quality still image and return its path. In Jupyter it is shown
         below the cell; in a script it opens in the default image viewer (``open=False`` only
-        writes the file). Images go to ``media/`` in the current directory."""
+        writes the file). Images go to ``media/`` in the current directory. On the web page
+        FieldLab online it shows the view there, like :meth:`window`, and returns None."""
+        if online.connected():
+            return online.send(self)
         path = self._render_file(Path("media") / "fieldlab_preview.png", "low", animate=False)
         if _in_jupyter():
             _display(path)
@@ -697,7 +703,10 @@ class View:
         variables and ``view``; ``refresh()`` there redraws the window and ``exit()`` closes it.
         In Jupyter only the window opens. ``prompt=True`` or ``False`` overrides that choice.
         Raises :class:`~fieldlab.errors.DisplayError` when no window can be opened.
+        On the web page FieldLab online the view appears on the page, without a prompt.
         """
+        if online.connected():
+            return online.send(self)
         from fieldlab.viz.window import run
 
         caller = sys._getframe(1)
@@ -714,6 +723,8 @@ class View:
         in pixels). Returns the absolute path; an existing file is overwritten. For an exam or a
         handout, draw on white: ``s.view(theme="print")``; its ``.svg`` has no background, so the
         page shows through."""
+        if online.connected():
+            raise online.files_need_a_computer("view.render()")
         target = Path(path)
         suffix = target.suffix.lower()
         if suffix not in FORMATS:

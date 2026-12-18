@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="sr-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<title>FieldLab online</title>
+<meta name="description" content="Zadatak iz elektrostatike kao kratak Python program: rezultat i 3D slika polja, bez instalacije.">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="assets/vendor/katex.css">
+<link rel="stylesheet" href="assets/style.css">
+<script type="module" src="assets/page.js"></script>
+</head>
+<body>
+<header>
+  <h1>FieldLab <span>online</span></h1>
+  <nav>
+    <a href="https://github.com/zorban/fieldlab/blob/main/docs/instalacija.md">Instalacija</a>
+    <a href="https://github.com/zorban/fieldlab/blob/main/docs/drawing.md">Crtanje</a>
+    <a href="https://github.com/zorban/fieldlab">GitHub</a>
+  </nav>
+</header>
+
+<div id="unsupported" class="notice" hidden>
+  <p>Ovaj pregledač ne može da pokrene stranicu: <span id="missing"></span>. Probaj noviju verziju
+  Chrome-a, Edge-a, Firefox-a ili Safari-ja, ili
+  <a href="https://github.com/zorban/fieldlab/blob/main/docs/instalacija.md">instaliraj FieldLab na
+  računar</a>.</p>
+</div>
+<noscript><div class="notice"><p>Stranici treba JavaScript. Bez njega možeš da
+  <a href="https://github.com/zorban/fieldlab/blob/main/docs/instalacija.md">instaliraš FieldLab na
+  računar</a>.</p></div></noscript>
+
+<main>
+  <section class="program" aria-label="Program">
+    <div class="bar">
+      <button id="run" class="main" title="Ctrl+Enter">Pokreni</button>
+      <button id="stop" disabled>Zaustavi</button>
+      <label class="examples">Primeri
+        <select id="examples"><option value="">izaberi…</option></select>
+      </label>
+      <button id="back" hidden>Vrati moj program</button>
+    </div>
+    <div id="editor"></div>
+    <div id="status" role="status"><span id="status-text">Učitavam Python…</span>
+      <progress id="progress" max="1" value="0"></progress>
+      <button id="retry" hidden>Pokušaj ponovo</button>
+    </div>
+    <div id="output" aria-label="Ispis programa" aria-live="polite"></div>
+  </section>
+
+  <section class="picture" aria-label="Slika">
+    <div id="tabs" role="tablist" hidden></div>
+    <div id="stage" tabindex="0" aria-label="Slika sistema; okreće se i zumira mišem ili prstima">
+      <p id="empty">Ovde se pojavljuje slika kad program pozove <code>view.window()</code>.</p>
+    </div>
+    <div id="legend-below"></div>
+    <div id="controls" class="bar" hidden>
+      <button data-do="reset" title="taster r">Početni prikaz</button>
+      <button data-do="axes" title="taster a" aria-pressed="true">Ose</button>
+      <button data-do="legend" title="taster l" aria-pressed="true">Legenda</button>
+      <button data-do="names" title="taster n" aria-pressed="true">Imena</button>
+      <button data-do="title" title="taster t" aria-pressed="true">Naslov</button>
+    </div>
+    <p id="help" hidden></p>
+  </section>
+</main>
+
+<footer>
+  <p>Program se izvršava u tvom pregledaču i nigde se ne šalje. Ostaje sačuvan ovde do sledeće
+  posete. <span id="version"></span></p>
+</footer>
+</body>
+</html>

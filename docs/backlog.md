@@ -6,7 +6,7 @@ Ideas for improving FieldLab, and where each one stands. The phases of the libra
 | # | Idea | Status | Added |
 |---|---|---|---|
 | 1 | [Better README](#1-better-readme) | done | 2026-12-18 |
-| 2 | [FieldLab online](#2-fieldlab-online) | idea | 2026-12-18 |
+| 2 | [FieldLab online](#2-fieldlab-online) | planned | 2026-12-18 |
 
 **Status:** `idea` (written down) → `planned` (has an [OpenSpec](../openspec/) change, linked from
 the idea) → `done`, or `dropped` with the reason. To add an idea, give it the next number, a row in
@@ -26,6 +26,9 @@ what they need.
 - [ ] A link to the online version in the table of contents, once it exists (idea 2)
 
 ## 2. FieldLab online
+
+Planned in [fieldlab-online](../openspec/changes/fieldlab-online/proposal.md): option A, open to
+everyone, on GitHub Pages. The steps are followed there.
 
 A page where a student types a program, presses Run, and sees the results and a 3D view that turns
 with the mouse. Nothing to install, so it is the quickest way to try FieldLab, and it works on a
@@ -68,18 +71,5 @@ Chrome on a fast desktop):
   as on the same computer. With the 5 s limit, a slow laptop may get only the number.
 - Not tried: a phone, an older laptop, Firefox, Safari.
 
-**Steps**
-
-- [x] Try FieldLab in Pyodide: does it import, how long is the first visit, are the results the same
-- [ ] Integrate formulas in the same process where there are no processes (`symint.py`)
-- [ ] Let a view be created and computed without Manim, and export it as JSON
-- [ ] Draw that JSON in the browser: 3D with the mouse, cross-sections, legend, labels
-- [ ] The page: editor, Run, printed results, error messages, the gallery's examples to start from,
-      a link that shares a program; in Serbian
-- [ ] Publish it and link it from the README and the installation guide
-
-**Open questions**
-
-- Should anyone be able to open it, or only students with a password? With A it can safely be open.
-- On the VPS under its own name, or on GitHub Pages?
-- If B is built: which limits, and what does the page say when the computer is off?
+**Left for later:** a link that shares a program, and option B for real Manim videos. If B is built:
+which limits, and what does the page say when the computer is off?

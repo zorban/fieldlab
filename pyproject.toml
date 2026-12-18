@@ -1,6 +1,6 @@
 [project]
 name = "fieldlab"
-version = "0.10.2.dev0"
+version = "0.11.0.dev0"
 description = "An electrostatics construction kit for OET1 students: rebuild exam problems as short Python programs, compute E, V, U and forces, and visualise them with Manim CE."
 readme = "README.md"
 license = "MIT"
@@ -31,6 +31,7 @@ dev = [
     "pytest>=8",
     "ruff>=0.6",
 ]
+online = ["playwright>=1.50"]   # the web page's tests, in a real browser
 
 [build-system]
 requires = ["hatchling>=1.27"]
@@ -52,6 +53,7 @@ testpaths = ["tests"]
 markers = [
     "viz: needs manim and LaTeX (skipped when they are missing)",
     "slow: takes more than a few seconds",
+    "online: opens the web page in a browser (skipped without the online group; -m online)",
     "opengl: needs an OpenGL 3.3 context (skipped when none can be created)",
 ]
 addopts = "-ra"

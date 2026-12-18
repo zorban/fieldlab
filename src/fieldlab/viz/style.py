@@ -78,6 +78,34 @@ TICK_SIZE = 14
 VALUE_SIZE = 13         # potentials on equipotentials
 WIDTHS = {"vectors": 3.0, "lines": 2.0, "equipotentials": 1.2, "forces": 8.0, "components": 4.0}
 
+# -- how parts are drawn, in scene units (the frame is 8 high) or Manim stroke widths; shared by the
+# Manim scene (.scene) and the drawing on a web page (.online) ------------------------------------
+AXIS_WIDTH = 2.0
+BODY_WIDTH = 7.0               # line charges
+TICK_HALF_LENGTH = 0.06
+TICK_LABEL_GAP = 2.5           # in half tick lengths beyond the tick's end, times the text size
+AXIS_LABEL_GAP = 0.45          # from the axis's end, times the text size
+AXIS_TIP_RATIO = 0.03          # an axis's arrowhead, as a part of the axis
+#: Manim's default arrow tip length, which also caps a tip (a thick layer needs longer ones).
+ARROW_TIP_LENGTH = 0.35
+VECTOR_TIP_RATIO = 0.35        # a field vector's head, as a part of the vector
+FORCE_TIP = 0.3
+COMPONENT_TIP = 0.18
+LINE_ARROW = 0.025             # a field line's arrowhead, as a part of the region's size
+FORCE_LABEL_REACH = 1.12       # a force's label, along the arrow from its start
+ZERO_FORCE_LABEL = 0.06        # "F = 0" above the body, as a part of the region's size
+POINT_DOT_RADIUS = 0.05
+POINT_LABEL_OFFSET = 0.04      # a point's label beside its dot, as a part of the region's size
+#: label offsets around a marked point, in the order tried, as signs along the two axes of the
+#: picture's plane (x and y in 3D)
+POINT_LABEL_SIGNS = ((1, 1), (-1, 1), (1, -1), (-1, -1))
+MESH_OPACITY = 0.8             # surface charges let the field behind them show
+BODY_CLEARANCE = 0.25          # no tick value closer than this to a charge
+
+#: Height of one font point's em in scene units, as Manim draws LaTeX and Pango text.
+TEX_EM = 0.01038
+TEXT_EM = 0.0139
+
 # -- controls: words and factors (sizes-and-opacity design D4) -----------------------------------
 #: ``text_size=``: a word, or a number in TEXT_SIZE_RANGE; scales every text size above.
 TEXT_SIZES = {"small": 0.8, "medium": 1.0, "large": 1.25}

@@ -133,6 +133,20 @@ uv run pytest                        # rendering tests are skipped if manim/LaTe
 uv run ruff check
 ```
 
+**The web page, FieldLab online**, is in [`web/`](web/): the student's program runs in their browser
+with [Pyodide](https://pyodide.org/), and `fieldlab.viz.online` describes the picture that the page
+draws.
+
+```
+uv run python scripts/online_site.py --serve                # build it and open http://localhost:8010
+uv run --group online playwright install chromium           # once, for the tests
+uv run --group online pytest tests/online                   # the page in a real browser
+```
+
+The workflow `online` tests it in Chromium, Firefox and WebKit (Safari's engine) after a push to
+`main` and publishes it. `scripts/online_vendor.sh` remakes `web/vendor/` (three.js, CodeMirror and
+KaTeX).
+
 Raise `version` in `pyproject.toml` with every phase (0.2 is "first visuals"): `pip install
 --upgrade` from Git only replaces an installed FieldLab when the version number is higher.
 
