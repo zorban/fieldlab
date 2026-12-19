@@ -86,8 +86,8 @@ in the editor, to send to a colleague or a teacher. The program can be in the li
 ## 4. Results as formulas online
 
 Done: FieldLab online shows printed results as the book writes them, with fractions, roots and `Q'`
-instead of `Q_prime`. Copying a formula gives its text. `latex()` writes the same notation. How it was built
-is in [formulas-online](../openspec/changes/formulas-online/proposal.md).
+instead of `Q_prime`. It does the same with sympy expressions, such as the solutions of an equation.
+Copying a formula gives its text. `latex()` writes the same notation. How it was built is in
+[formulas-online](../openspec/changes/formulas-online/proposal.md).
 
-**Left for later:** formulas that are not FieldLab results, such as sympy's list of solutions in problem
-27, and `Q'` in the printed text.
+**Left for later:** `Q'` in the printed text.

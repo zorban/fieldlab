@@ -12,6 +12,9 @@ the output can show results the way the book prints them.
 - **Results on the page are typeset.** Where a program prints a result, the output shows it as a
   formula with fractions, roots and powers, and its number as `3.18 · 10²` with the unit. Programs
   and examples do not change, and `print(f"{label}: {result}")` works as it is.
+- **sympy expressions too.** What a program works out from a result with sympy, such as the solutions
+  in problem 27, is typeset when printed, also inside a list. Otherwise `[-sqrt(2)*a/2, sqrt(2)*a/2]`
+  stands between two formulas.
 - **The text stays underneath.** Copying a formula gives the line that the installed FieldLab
   prints. Text that a program has changed, very long formulas, and formulas after the first 200 of a
   run are shown as text, as now.
@@ -25,8 +28,8 @@ the output can show results the way the book prints them.
 ## Non-goals
 
 - Changing what `print` gives on a computer. `Q_prime` stays `Q_prime` in text.
-- Typesetting anything that is not a FieldLab result, such as the list of sympy solutions in problem
-  27, results printed inside a list, or error messages.
+- Typesetting anything else, such as sympy's matrices, FieldLab results printed inside a list, or
+  error messages.
 - A switch between formulas and text, and a button that copies LaTeX. `print(E.latex())` gives it.
 - Vector arrows and unit vectors: a vector stays `E = (x, y, z)`, as in the text.
 
@@ -38,7 +41,7 @@ None.
 
 ### Modified Capabilities
 
-- `fieldlab-online`: new requirement for typeset results and for copying them; the scenarios of
+- `fieldlab-online`: new requirements for typeset results, for sympy expressions and for copying; the scenarios of
   "Running a program" that name the printed text now speak of the results' text.
 - `symbolic-results`: new requirement for the notation of a result's LaTeX.
 

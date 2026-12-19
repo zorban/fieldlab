@@ -26,4 +26,5 @@
 - [x] 4.1 Version 0.12.0.dev0 in `pyproject.toml` and `uv.lock`, and the idea in `docs/backlog.md` as done with a link to this change; verify `uv lock --check` passes and the link opens
 - [x] 4.2 `uv run pytest`, `uv run pytest -m slow`, `uv run pytest tests/online` in Chromium and Firefox, `uv run ruff check` and `openspec validate formulas-online --strict` all pass
   - Result: all pass in Chromium and Firefox. WebKit does not start on this computer, so it is tested by `online.yml` when the change is pushed.
+- [x] 4.4 Typeset sympy expressions (D10), found in 4.3: problem 27 showed `[-sqrt(2)*a/2, sqrt(2)*a/2]`; verify with tests in `tests/test_online_runner.py` for lists, names alone, parts of other expressions and sympy left as it was, and a browser test of problem 27
 - [ ] 4.3 After the page is published, the user looks at the results of problems 27 and 28 on a computer and on a phone; note any problem here

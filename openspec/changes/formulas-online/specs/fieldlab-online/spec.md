@@ -64,6 +64,26 @@ next line. What is still wider than the output SHALL scroll inside it, without m
 - **WHEN** a formula wider than the screen is shown on a screen 390 pixels wide
 - **THEN** it can be scrolled sideways on its own, and the page cannot
 
+### Requirement: sympy expressions as formulas
+Where a program prints a sympy expression, alone, inside a longer line or as an item of a list, the
+output SHALL show it typeset in the notation of results. A name or a number alone SHALL be typeset
+only as an item of a list, tuple, set or dictionary. The limits, the string that the program gets and
+copying SHALL be the same as for results.
+
+#### Scenario: Solutions of an equation
+- **WHEN** problem 27 is run on the page
+- **THEN** the places of the strongest field are shown as a list of two fractions with a root, and
+  `sqrt` is not seen in the output
+
+#### Scenario: Copying the solutions
+- **WHEN** the student copies that line
+- **THEN** the clipboard has `Polje je najjače u z: [-sqrt(2)*a/2, sqrt(2)*a/2]`, as `print` gives it
+  on a computer
+
+#### Scenario: A name in ordinary text
+- **WHEN** a program prints `a` from a list of solutions, and then a sentence with the word `a`
+- **THEN** the sentence is text
+
 ### Requirement: Copying results
 Copying from the output SHALL give each typeset result as the text that the installed FieldLab
 prints, in its place among the rest of the copied text.

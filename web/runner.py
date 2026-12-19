@@ -1,9 +1,10 @@
 """Runs a student's program on the page, as ``python program.py`` would (fieldlab-online design D3).
 
 The worker (worker.js) calls :func:`run` with the program and a function that takes one message as
-JSON text. Messages: ``out`` (printed text), ``formula`` (the printed text of a result, and its
-LaTeX), ``warning``, ``limit`` (the rest of the output is left out), ``view`` (a picture), ``error``
-and, always last, ``done``. The texts of ``out`` and ``formula`` together are what was printed.
+JSON text. Messages: ``out`` (printed text), ``formula`` (the printed text of a result or of a
+sympy expression, and its LaTeX), ``warning``, ``limit`` (the rest of the output is left out),
+``view`` (a picture), ``error`` and, always last, ``done``. The texts of ``out`` and ``formula``
+together are what was printed.
 Nothing here needs a browser, so tests/test_online_runner.py runs it in ordinary Python.
 """
 
@@ -19,8 +20,11 @@ import traceback
 import types
 import warnings
 
+import sympy
+
 import fieldlab.settings
 from fieldlab import results
+from fieldlab.printing import flatex
 from fieldlab.viz import online
 
 FILE = "program.py"
@@ -28,6 +32,11 @@ OUTPUT_LIMIT = 100_000      # characters a run may print
 FORMULA_LIMIT = 200         # results of a run shown as formulas; the rest stay text
 FORMULA_LENGTH = 2000       # characters of LaTeX; a longer formula is many screens wide
 REMEMBERED = 1000           # results that became text and may still be printed
+#: Where a remembered text counts: "V = 1 V" is not the result in "V = 1 V/m", and "x + 1" is not
+#: the expression in "2*x + 1".
+WHOLE = r"(?<![\w|/*])(?<!\d\.)%s(?![\w|/*(]|\.\d)"
+#: A name or a number alone counts only as a part of a list, tuple, set or dict.
+IN_A_LIST = r"(?:(?<=[\[({])|(?<=, )|(?<=: ))%s(?=[\])},:])"
 #: The same formula takes several times longer in a browser than on a computer (design D9).
 FORMULA_TIME_LIMIT = 15.0
 
@@ -36,10 +45,21 @@ class _Formulas:
     """Finds results in what a program prints (change formulas-online, design D1, D2).
 
     A result is text before ``print`` gets it, as in ``print(f"E: {E}")``. So every result that
-    becomes text is remembered, and its text is looked for in the output."""
+    becomes text is remembered, and its text is looked for in the output. The same goes for the
+    sympy expressions that the program itself turns into text (D10)."""
 
     def __init__(self):
         self._results, self._left = {}, FORMULA_LIMIT
+        self._atoms, self._expressions = {}, False
+
+    def remember_expression(self, expr, text):
+        if self._left <= 0:
+            return
+        if expr.is_Atom:        # "a" and "0" are in any text, so only for the next one written
+            self._atoms[text] = expr
+        else:
+            self._expressions = True
+            self.remember(expr, text)
 
     def remember(self, result, text):
         self._results.pop(text, None)       # the newest is the last
@@ -49,9 +69,10 @@ class _Formulas:
 
     def split(self, text):
         """``text`` in pieces ``(text, LaTeX or None)``, in order."""
-        while self._left > 0 and " = " in text and (found := self._first(text)):
-            start, known = found
-            tex = self._tex(self._results[known])
+        while (self._left > 0 and (" = " in text or self._expressions or self._atoms)
+               and (found := self._first(text))):
+            start, known, thing = found
+            tex = self._tex(thing)
             if start:
                 yield text[:start], None
             yield known, tex
@@ -61,29 +82,49 @@ class _Formulas:
         if self._left <= 0:
             results.on_text = None
             self._results.clear()
+        self._atoms.clear()
         if text:
             yield text, None
 
     def _first(self, text):
-        """The place and text of the first result in ``text``, the longest one if several fit."""
+        """The place, text and object of the first one in ``text``, the longest if several fit."""
         found = None
-        for known in self._results:
-            if known not in text:
-                continue
-            # "V = 1 V" is not the result in "V = 1 V/m"
-            match = re.search(rf"(?<![\w|/]){re.escape(known)}(?![\w|/])", text)
-            if match:
-                here = match.start(), -len(known), known
-                found = min(found or here, here)
-        return found and (found[0], found[2])
+        for things, pattern in (self._results, WHOLE), (self._atoms, IN_A_LIST):
+            for known, thing in things.items():
+                if known in text and (match := re.search(pattern % re.escape(known), text)):
+                    here = match.start(), -len(known), known, thing
+                    found = here if found is None else min(found, here, key=lambda one: one[:2])
+        return found and (found[0], *found[2:])
 
     @staticmethod
-    def _tex(result):
+    def _tex(thing):
         try:
-            tex = result.full_latex()
+            tex = thing.full_latex() if isinstance(thing, results.Result) else flatex(thing)
         except Exception:       # the text is always good enough
             return None
         return tex if tex is not None and len(tex) <= FORMULA_LENGTH else None
+
+
+@contextlib.contextmanager
+def _expressions_in_text(remember):
+    """Calls ``remember`` for each sympy expression that the program makes text of, also in a list.
+
+    sympy and FieldLab do it too, for their own needs, so the caller must be the program."""
+    to_text = sympy.Basic.__str__
+
+    def text_of(expr):
+        text, caller = to_text(expr), sys._getframe(1)
+        if caller.f_code.co_name == "__format__":       # sympy's own, for an f-string
+            caller = caller.f_back
+        if caller.f_code.co_filename == FILE:
+            remember(expr, text)
+        return text
+
+    sympy.Basic.__str__ = sympy.Basic.__repr__ = text_of        # over those of its base class
+    try:
+        yield
+    finally:
+        del sympy.Basic.__str__, sympy.Basic.__repr__
 
 
 class _Output(io.TextIOBase):
@@ -158,7 +199,7 @@ def run(source: str, send_json) -> None:
     output = _Output(send, formulas)
     try:
         with (contextlib.redirect_stdout(output), contextlib.redirect_stderr(output),
-              warnings.catch_warnings()):
+              warnings.catch_warnings(), _expressions_in_text(formulas.remember_expression)):
             warnings.simplefilter("default")
             # meant for the authors of libraries, not for students; Python hides them too
             for kind in (DeprecationWarning, PendingDeprecationWarning, ImportWarning,

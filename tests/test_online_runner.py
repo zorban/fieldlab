@@ -164,6 +164,47 @@ def test_a_result_is_not_found_inside_another(run):
                            "\n"]
 
 
+SYMPY = """import sympy
+from sympy import sqrt, symbols
+a, x = symbols("a x", positive=True)
+"""
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("print(sympy.solve(x**2 - a**2/2, x))", ["[", ("sqrt(2)*a/2",), "]", "\n"]),
+    ("print(f'z: {[-sqrt(2)*a/2, sqrt(2)*a/2]}')",
+     ["z: [", ("-sqrt(2)*a/2",), ", ", ("sqrt(2)*a/2",), "]", "\n"]),
+    ("print(a/2)", [("a/2",), "\n"]),
+    ("print(f'x = {a/2} m, {sqrt(2)/2}')",
+     ["x = ", ("a/2",), " m, ", ("sqrt(2)/2",), "\n"]),
+    ("print(f'{sqrt(2)/2:.3f}')", ["0.707", "\n"]),
+    # a name or a number alone only in a list, and only in the text it was made for
+    ("print([0*a, -a, a])", ["[", ("0",), ", ", ("-a",), ", ", ("a",), "]", "\n"]),
+    ("print([{x: a}])", ["[{", ("x",), ": ", ("a",), "}]", "\n"]),
+    ("print([a])\nprint('(a, 0)')", ["[", ("a",), "]", "\n", "(a, 0)", "\n"]),
+    ("print(a, 'i', x)", ["a", " ", "i", " ", "x", "\n"]),
+    # a part of something else
+    ("print(x + 1)\nprint('2*x + 1')", [("x + 1",), "\n", "2*x + 1", "\n"]),
+    ("print(5*x)\nprint('2.5*x')", [("5*x",), "\n", "2.5*x", "\n"]),
+    ("print(f'{a + x}/2')", ["a + x/2", "\n"]),
+])
+def test_which_sympy_text_is_a_formula(run, program, expected):
+    assert pieces(run(SYMPY + program)) == expected
+
+
+def test_a_sympy_expression_is_typeset_like_a_result(run):
+    out = run("from fieldlab import Param, sqrt\nimport sympy\nQ = Param('Q_prime', 1e-9)\n"
+              "print(sympy.sqrt(2)*Q.expr/2)")
+    assert out[0] == {"type": "formula", "text": "sqrt(2)*Q_prime/2",
+                      "tex": r"\frac{\sqrt{2} Q'}{2}"}
+
+
+def test_sympy_is_left_as_it_was(run):
+    import sympy
+    run(SYMPY + "print(a/2)\n1 / 0")
+    assert not {"__str__", "__repr__"} & set(vars(sympy.Basic))
+
+
 def test_a_line_in_words_stays_text(run):
     out = run("from fieldlab import ScalarResult\n"
               "print(ScalarResult('V', 'V', None, variables=('x',), numeric_only=True))")

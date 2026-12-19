@@ -91,7 +91,14 @@ def test_results_are_formulas(page):
                              ) == "Polje u tački M(0, 0, z): "
 
 
-def test_only_results_are_formulas(page):
+def test_sympy_solutions_are_formulas(page):
+    out = page.run(source("zadatak_027"))
+    assert "Polje je najjače u z: [-sqrt(2)*a/2, sqrt(2)*a/2]" in out
+    assert "sqrt(" not in page.tab.locator("#output").inner_text()
+    assert page.tab.locator(FORMULAS).count() == 5
+
+
+def test_only_results_and_expressions_are_formulas(page):
     out = page.run(POTENTIAL + "print(len(str(V)))\nprint(str(V)[:5])\nprint('a = 1')")
     assert out.split() == [str(len(V)), *V[:5].split(), "a", "=", "1"]
     assert page.tab.locator(FORMULAS).count() == 0

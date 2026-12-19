@@ -92,6 +92,19 @@ one formula gives that formula's text. Without a formula the browser copies as a
 **D9. KaTeX's fonts are loaded with the page**, the upright, italic and four size fonts (62 KB): text does
 not jump when the first formula appears, and a run still makes no request.
 
+**D10. sympy expressions are found the same way as results.** (Added after the user saw problem 27 on
+the page.) sympy makes text in one place, `Basic.__str__` and `__repr__`, which a list also calls for
+its items. While a program runs, the runner puts its own function there, which gives the same text and
+remembers the expression, but only when the caller is the program itself: sympy and FieldLab make text
+of expressions for their own needs. The LaTeX comes from the same printer as for results. The brackets
+and commas of a list stay text.
+
+A name or a number alone (`a`, `0`) could be found in any text, and `a` is a Serbian word. It is
+typeset only as an item of a list, tuple, set or dict, and only in the next text that is written, so
+`[-a, a]` is not half formula and half text. An expression is not found where `*` or `/` touches it,
+since it would be a part of another one. Alternative: changing problem 27 to print a FieldLab result;
+students who call `sympy.solve` would still get `sqrt(2)*a/2`.
+
 ## Risks / Trade-offs
 
 - [A student writes the same text as a result by hand] → It is typeset too. It says the same thing.
