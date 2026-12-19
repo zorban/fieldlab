@@ -1,12 +1,10 @@
-// The page: the editor, running and stopping programs, their output, the examples and the kept
-// program. Python itself is in worker.js, pictures are in picture.js.
+// The page: the editor, running and stopping programs, the examples and the kept program. Python
+// itself is in worker.js, pictures are in picture.js, what a program prints is in output.js.
 import { makeEditor } from "./editor.js";
+import { make, Output } from "./output.js";
 import { Stage } from "./picture.js";
 
-const GUIDE = "https://github.com/zorban/fieldlab/blob/main/docs/instalacija.md";
 const $ = (id) => document.getElementById(id);
-const make = (tag, className, text = "") =>
-  Object.assign(document.createElement(tag), { className, textContent: text });
 
 // -- what the student wrote, kept in this browser ---------------------------------------------------
 const kept = {
@@ -83,52 +81,7 @@ async function start() {
     $("empty").hidden = false;
   }
 
-  // -- the output -----------------------------------------------------------------------------------
-  const output = $("output");
-  let waitingText = "";
-
-  function flush() {
-    if (!waitingText) return;
-    const atEnd = output.scrollTop + output.clientHeight >= output.scrollHeight - 4;
-    let last = output.lastElementChild;
-    if (last?.className !== "printed") output.append((last = make("pre", "printed")));
-    last.append(waitingText);
-    waitingText = "";
-    if (atEnd) output.scrollTop = output.scrollHeight;
-  }
-
-  // A program can print faster than the page can show, so text is shown once per frame.
-  function print(text) {
-    if (!waitingText) requestAnimationFrame(flush);
-    waitingText += text;
-  }
-
-  function note(element) {
-    flush();
-    output.append(element);
-  }
-
-  // Text in which the guide's address is a link.
-  function linked(parent, text) {
-    const [before, ...after] = text.split(GUIDE);
-    parent.append(before);
-    for (const rest of after) {
-      parent.append(Object.assign(make("a", "", "uputstvo za instalaciju"), { href: GUIDE }), rest);
-    }
-    return parent;
-  }
-
-  function showError({ name, message, line, text, full }) {
-    const box = make("div", "error");
-    const where = make("p", "");
-    where.append(make("strong", "", line ? `Greška u redu ${line}` : "Greška"));
-    if (text) where.append(": ", make("code", "", text));
-    const report = make("details", "");
-    report.append(make("summary", "", "Ceo izveštaj"), make("pre", "", full));
-    box.append(where, linked(make("p", ""), message ? `${name}: ${message}` : name), report);
-    note(box);
-    if (line) editor.mark(line);
-  }
+  const output = new Output($("output"));
 
   // -- Python ---------------------------------------------------------------------------------------
   // state: "loading" → "ready" ⇄ "running"; "failed" when it could not be loaded
@@ -158,7 +111,7 @@ async function start() {
     const failed = (crashed) => {
       mine.terminate();
       if (crashed) {
-        note(make("p", "limit", "Python je stao, verovatno zbog nedostatka memorije."));
+        output.note("limit", "Python je stao, verovatno zbog nedostatka memorije.");
         loadPython(true);
         return;
       }
@@ -178,17 +131,21 @@ async function start() {
         console.warn("FieldLab:", reason);
         failed(crashed);
       },
-      out: ({ text }) => print(text),
+      out: ({ text }) => output.print(text),
+      formula: (result) => output.print(result),
       warning: ({ message, line }) =>
-        note(make("p", "warning", `Upozorenje${line ? ` (red ${line})` : ""}: ${message}`)),
-      limit: ({ characters }) => note(make("p", "limit",
-        `Ispis je duži od ${characters.toLocaleString("sr-Latn")} znakova; ostatak nije prikazan.`)),
+        output.note("warning", `Upozorenje${line ? ` (red ${line})` : ""}: ${message}`),
+      limit: ({ characters }) => output.note("limit",
+        `Ispis je duži od ${characters.toLocaleString("sr-Latn")} znakova; ostatak nije prikazan.`),
       view: ({ view }) => showPicture(view),
-      error: showError,
+      error: (found) => {
+        output.error(found);
+        if (found.line) editor.mark(found.line);
+      },
       done: () => {
-        flush();
+        output.flush();
         state = "ready";
-        say(output.querySelector(".error") ? "Program je stao zbog greške." : "Gotovo.");
+        say($("output").querySelector(".error") ? "Program je stao zbog greške." : "Gotovo.");
       },
     };
     // a stopped worker's last messages must not reach the next program's output
@@ -211,8 +168,7 @@ async function start() {
     }
     if (state !== "ready") return;
     runWhenReady = false;
-    waitingText = "";
-    output.replaceChildren();
+    output.clear();
     clearPictures();
     editor.mark(null);
     state = "running";
@@ -228,7 +184,7 @@ async function start() {
     }
     if (state !== "running") return;
     worker.terminate();
-    note(make("p", "limit", "Program je zaustavljen."));
+    output.note("limit", "Program je zaustavljen.");
     loadPython(true);
   }
 

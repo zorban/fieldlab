@@ -8,6 +8,7 @@ Ideas for improving FieldLab, and where each one stands. The phases of the libra
 | 1 | [Better README](#1-better-readme) | done | 2026-12-18 |
 | 2 | [FieldLab online](#2-fieldlab-online) | done | 2026-12-18 |
 | 3 | [A link that shares a program](#3-a-link-that-shares-a-program) | idea | 2026-12-18 |
+| 4 | [Results as formulas online](#4-results-as-formulas-online) | done | 2026-12-18 |
 
 **Status:** `idea` (written down) → `planned` (has an [OpenSpec](../openspec/) change, linked from
 the idea) → `done`, or `dropped` with the reason. To add an idea, give it the next number, a row in
@@ -81,3 +82,12 @@ which limits, and what does the page say when the computer is off?
 On FieldLab online, a button that copies a link which opens the page with the student's own program
 in the editor, to send to a colleague or a teacher. The program can be in the link itself, after the
 `#`, so nothing is stored on a server and the page stays plain files.
+
+## 4. Results as formulas online
+
+Done: FieldLab online shows printed results as the book writes them, with fractions, roots and `Q'`
+instead of `Q_prime`. Copying a formula gives its text. `latex()` writes the same notation. How it was built
+is in [formulas-online](../openspec/changes/formulas-online/proposal.md).
+
+**Left for later:** formulas that are not FieldLab results, such as sympy's list of solutions in problem
+27, and `Q'` in the printed text.

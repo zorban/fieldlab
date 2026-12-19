@@ -1,9 +1,10 @@
 """Runs a student's program on the page, as ``python program.py`` would (fieldlab-online design D3).
 
 The worker (worker.js) calls :func:`run` with the program and a function that takes one message as
-JSON text. Messages: ``out`` (printed text), ``warning``, ``limit`` (the rest of the output is left
-out), ``view`` (a picture), ``error`` and, always last, ``done``. Nothing here needs a browser, so
-tests/test_online_runner.py runs it in ordinary Python.
+JSON text. Messages: ``out`` (printed text), ``formula`` (the printed text of a result, and its
+LaTeX), ``warning``, ``limit`` (the rest of the output is left out), ``view`` (a picture), ``error``
+and, always last, ``done``. The texts of ``out`` and ``formula`` together are what was printed.
+Nothing here needs a browser, so tests/test_online_runner.py runs it in ordinary Python.
 """
 
 import builtins
@@ -12,32 +13,95 @@ import importlib
 import io
 import json
 import linecache
+import re
 import sys
 import traceback
 import types
 import warnings
 
 import fieldlab.settings
+from fieldlab import results
 from fieldlab.viz import online
 
 FILE = "program.py"
 OUTPUT_LIMIT = 100_000      # characters a run may print
+FORMULA_LIMIT = 200         # results of a run shown as formulas; the rest stay text
+FORMULA_LENGTH = 2000       # characters of LaTeX; a longer formula is many screens wide
+REMEMBERED = 1000           # results that became text and may still be printed
 #: The same formula takes several times longer in a browser than on a computer (design D9).
 FORMULA_TIME_LIMIT = 15.0
+
+
+class _Formulas:
+    """Finds results in what a program prints (change formulas-online, design D1, D2).
+
+    A result is text before ``print`` gets it, as in ``print(f"E: {E}")``. So every result that
+    becomes text is remembered, and its text is looked for in the output."""
+
+    def __init__(self):
+        self._results, self._left = {}, FORMULA_LIMIT
+
+    def remember(self, result, text):
+        self._results.pop(text, None)       # the newest is the last
+        self._results[text] = result
+        if len(self._results) > REMEMBERED:
+            del self._results[next(iter(self._results))]
+
+    def split(self, text):
+        """``text`` in pieces ``(text, LaTeX or None)``, in order."""
+        while self._left > 0 and " = " in text and (found := self._first(text)):
+            start, known = found
+            tex = self._tex(self._results[known])
+            if start:
+                yield text[:start], None
+            yield known, tex
+            text = text[start + len(known):]
+            if tex is not None:
+                self._left -= 1
+        if self._left <= 0:
+            results.on_text = None
+            self._results.clear()
+        if text:
+            yield text, None
+
+    def _first(self, text):
+        """The place and text of the first result in ``text``, the longest one if several fit."""
+        found = None
+        for known in self._results:
+            if known not in text:
+                continue
+            # "V = 1 V" is not the result in "V = 1 V/m"
+            match = re.search(rf"(?<![\w|/]){re.escape(known)}(?![\w|/])", text)
+            if match:
+                here = match.start(), -len(known), known
+                found = min(found or here, here)
+        return found and (found[0], found[2])
+
+    @staticmethod
+    def _tex(result):
+        try:
+            tex = result.full_latex()
+        except Exception:       # the text is always good enough
+            return None
+        return tex if tex is not None and len(tex) <= FORMULA_LENGTH else None
 
 
 class _Output(io.TextIOBase):
     """Standard output and error of the program, sent on at once and cut at the limit."""
 
-    def __init__(self, send):
-        self._send, self._left = send, OUTPUT_LIMIT
+    def __init__(self, send, formulas):
+        self._send, self._left, self._formulas = send, OUTPUT_LIMIT, formulas
 
     def writable(self):
         return True
 
     def write(self, text):
         if text and self._left > 0:
-            self._send("out", text=text[:self._left])
+            for piece, tex in self._formulas.split(text[:self._left]):
+                if tex is None:
+                    self._send("out", text=piece)
+                else:
+                    self._send("formula", text=piece, tex=tex)
         if self._left >= 0 and len(text) > self._left:
             self._send("limit", characters=OUTPUT_LIMIT)
             self._left = -1     # said once
@@ -89,7 +153,9 @@ def run(source: str, send_json) -> None:
     sys.modules["__main__"], builtins.input = module, _no_input
     # the view is JSON already: put it into the message as it is
     online.connect(lambda view: send_json('{"type":"view","view":' + view + "}"))
-    output = _Output(send)
+    formulas = _Formulas()
+    results.on_text = formulas.remember
+    output = _Output(send, formulas)
     try:
         with (contextlib.redirect_stdout(output), contextlib.redirect_stderr(output),
               warnings.catch_warnings()):
@@ -107,6 +173,7 @@ def run(source: str, send_json) -> None:
         send("error", **_report(err))
     finally:
         online.connect(None)
+        results.on_text = None
         builtins.input = input_before
         if main_before is not None:
             sys.modules["__main__"] = main_before

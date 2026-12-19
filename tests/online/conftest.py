@@ -150,7 +150,15 @@ class Page:
 
     @property
     def output(self):
-        return self.tab.inner_text("#output")
+        """What the output shows, with each formula as the text that the program printed."""
+        return self.tab.evaluate("""() => {
+            const formulas = [...document.querySelectorAll('#output .formula')];
+            const texts = formulas.map(one => document.createTextNode(one.dataset.text));
+            formulas.forEach((one, i) => one.replaceWith(texts[i]));
+            const text = document.querySelector('#output').innerText;
+            texts.forEach((one, i) => one.replaceWith(formulas[i]));
+            return text;
+        }""")
 
     @property
     def picture(self):

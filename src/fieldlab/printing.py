@@ -4,6 +4,7 @@
   subscript digits (``epsilon_0`` → ``ε₀``).
 * ``atan`` prints as ``arctg`` and ``log`` as ``ln``, as in the book.
 * Products print with ``·`` and powers with ``^``; ``|x|`` for absolute values.
+* In LaTeX, factors are ordered as in the book (``16 π ε₀ a²``) and ``Q_prime`` is ``Q'``.
 """
 
 from __future__ import annotations
@@ -40,6 +41,25 @@ def display_name(name: str) -> str:
     return head + "_" + GREEK.get(tail, tail)
 
 
+def latex_name(name: str) -> str:
+    r"""A symbol's name as LaTeX: ``rho_s`` → ``\rho_{s}``, ``Q1`` → ``Q_{1}``,
+    ``Q_prime`` → ``Q'``, ``width`` → ``\mathrm{width}``."""
+    stem = name.removesuffix("_prime") or name
+    prime = "'" if stem != name else ""
+    head, _, tail = stem.partition("_")
+    letters = head.rstrip("0123456789")
+    subscripts = [head[len(letters):], *(_latex_word(part) for part in tail.split("_"))]
+    sub = ",".join(s for s in subscripts if s)
+    return _latex_word(letters) + (f"_{{{sub}}}" if sub else "") + prime
+
+
+def _latex_word(word: str) -> str:
+    if word in GREEK:
+        special = {"epsilon": r"\varepsilon", "lamda": r"\lambda", "omicron": "o"}
+        return special.get(word, "\\" + word)
+    return word if len(word.rstrip("0123456789")) <= 1 else rf"\mathrm{{{word}}}"
+
+
 def _has_var(expr) -> bool:
     from fieldlab.symbolic import VarSymbol
 
@@ -51,6 +71,19 @@ def piecewise(*branches) -> sympy.Piecewise:
     return sympy.Piecewise(*branches, evaluate=False)
 
 
+def _short_float(expr) -> str:
+    return f"{float(expr):.6g}".replace("e-0", "e-").replace("e+0", "e+")
+
+
+def _var_on_the_left(relation):
+    """The sides and the sign of a condition: "a ≥ |x|" reads better as "|x| ≤ a"."""
+    flip = {"<=": ">=", ">=": "<=", "<": ">", ">": "<", "==": "==", "!=": "!="}
+    lhs, op, rhs = relation.lhs, relation.rel_op, relation.rhs
+    if _has_var(rhs) and not _has_var(lhs):
+        return rhs, flip[op], lhs
+    return lhs, op, rhs
+
+
 class _StrPrinter(StrPrinter):
     def _print_Symbol(self, expr):
         return display_name(expr.name)
@@ -60,8 +93,7 @@ class _StrPrinter(StrPrinter):
     )
 
     def _print_Float(self, expr):
-        text = f"{float(expr):.6g}"
-        return text.replace("e-0", "e-").replace("e+0", "e+")
+        return _short_float(expr)
 
     def _print_Pi(self, expr):
         return "π"
@@ -77,10 +109,7 @@ class _StrPrinter(StrPrinter):
 
     def _print_Relational(self, expr):
         ops = {"<=": "≤", ">=": "≥", "<": "<", ">": ">", "==": "=", "!=": "≠"}
-        flip = {"<=": ">=", ">=": "<=", "<": ">", ">": "<", "==": "==", "!=": "!="}
-        lhs, op, rhs = expr.lhs, expr.rel_op, expr.rhs
-        if _has_var(rhs) and not _has_var(lhs):  # "a ≥ |x|" reads better as "|x| ≤ a"
-            lhs, op, rhs = rhs, flip[op], lhs
+        lhs, op, rhs = _var_on_the_left(expr)
         return f"{self._print(lhs)} {ops.get(op, op)} {self._print(rhs)}"
 
     def _print_Piecewise(self, expr):
@@ -104,19 +133,83 @@ def fstr(expr) -> str:
 
 class _LatexPrinter(LatexPrinter):
     def __init__(self):
-        super().__init__({"ln_notation": True, "mul_symbol": "dot"})
+        super().__init__({"ln_notation": True, "fold_frac_powers": True})
 
     def _print_Symbol(self, expr, style="plain"):
-        return super()._print_Symbol(expr, style).replace(r"\epsilon", r"\varepsilon")
+        return latex_name(expr.name)
 
     _print_ParamSymbol = _print_VarSymbol = _print_CoordSymbol = _print_ConstSymbol = (
         _print_Symbol
     )
 
+    def parenthesize_super(self, s):
+        return f"{{{s}}}" if "'" in s else super().parenthesize_super(s)    # {Q'}^{2}
+
+    def _print_Float(self, expr):
+        digits, _, exponent = _short_float(expr).partition("e")
+        return rf"{digits} \cdot 10^{{{int(exponent)}}}" if exponent else digits
+
+    def _print_Mul(self, expr):
+        """sympy's printer orders factors by name; here they are in the book's order."""
+        sign = ""
+        if expr.could_extract_minus_sign():
+            expr, sign = -expr, "- "
+            if expr.is_Add:
+                return rf"- \left({self._print(expr)}\right)"
+        numerator, denominator = sympy.fraction(expr, exact=True)
+        if denominator == 1:
+            return sign + self._product(expr)
+        return rf"{sign}\frac{{{self._product(numerator)}}}{{{self._product(denominator)}}}"
+
+    def _product(self, expr) -> str:
+        if not expr.is_Mul:
+            return self._print(expr)
+        factors = sorted(expr.as_ordered_factors(), key=_place_in_product)
+        text = factor_before = ""
+        for i, factor in enumerate(factors):
+            part = self._print(factor)
+            if self._needs_mul_brackets(factor, first=i == 0, last=i == len(factors) - 1):
+                part = rf"\left({part}\right)"
+            if not text:
+                text = part
+            elif part[0].isdigit():
+                text += rf" \cdot {part}"
+            elif r"\mathrm" in part + factor_before:   # "width a", not "widtha"
+                text += rf" \, {part}"
+            else:
+                text += f" {part}"
+            factor_before = part
+        return text
+
+    def _print_Relational(self, expr):
+        ops = {"<=": r"\leq", ">=": r"\geq", "==": "=", "!=": r"\neq"}
+        lhs, op, rhs = _var_on_the_left(expr)
+        return f"{self._print(lhs)} {ops.get(op, op)} {self._print(rhs)}"
+
+    def _print_Piecewise(self, expr):
+        rows = []
+        for value, cond in expr.args:
+            when = (r"\text{otherwise}" if cond == sympy.true
+                    else rf"\text{{for}}\: {self._print(cond)}")
+            rows.append(rf"\displaystyle {self._print(value)} & {when}")
+        return rf"\begin{{cases}} {r' \\[6pt] '.join(rows)} \end{{cases}}"
+
     def _print_atan(self, expr, exp=None):
         arg = self._print(expr.args[0])
         text = rf"\operatorname{{arctg}}{{\left({arg} \right)}}"
         return f"{text}^{{{exp}}}" if exp else text
+
+
+def _place_in_product(factor) -> int:
+    """Numbers, π, ε₀ and ε_r come first, in this order; the rest stay in sympy's order."""
+    base = factor.as_base_exp()[0]
+    if factor.is_Number:
+        return 0
+    if base == sympy.pi:
+        return 2
+    if factor.is_number:        # √2
+        return 1
+    return {"epsilon_0": 3, "epsilon_r": 4}.get(getattr(base, "name", None), 5)
 
 
 _LATEX = _LatexPrinter()

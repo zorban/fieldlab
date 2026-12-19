@@ -105,6 +105,12 @@ button.main { border-color: var(--accent); background: var(--accent); color: var
 #progress { width: 120px; accent-color: var(--accent); }
 #output { max-height: 50vh; overflow: auto; font-family: var(--mono); font-size: 14px; }
 #output pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+#output .formula { white-space: nowrap; font-size: 1.2em; }
+#output .formula .katex { display: inline-block; padding: 3px 0; }
+/* wider than the output: the number goes below the formula, and what is still too wide scrolls */
+#output .formula.wide { display: inline-block; max-width: 100%; overflow: auto hidden; white-space: normal; vertical-align: top; }
+#output .formula.wide .katex-base { margin: 2px 0; }
+.copied { position: absolute; left: -9999px; white-space: pre-wrap; }
 #output .warning, #output .limit { margin: 8px 0; color: var(--quiet); }
 #output .error { margin: 8px 0; padding: 10px 12px; border-left: 3px solid var(--error); background: var(--error-back); }
 #output .error p { margin: 0 0 6px; overflow-wrap: anywhere; }

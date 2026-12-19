@@ -70,6 +70,112 @@ def test_ctrl_enter_runs(page):
     page.state("ready")
 
 
+# -- results as formulas --------------------------------------------------------------------------
+FORMULAS = "#output .formula"
+POTENTIAL = """from fieldlab import Param, PointCharge, System
+Q, r = Param("Q", 1e-9), Param("r", 1)
+s = System()
+s.add(PointCharge(Q))
+V = s.V(at=(r, 0, 0))
+"""
+V = "V = Q/(4·π·ε₀·r) = 8.99e+00 V"
+
+
+def test_results_are_formulas(page):
+    page.run(source("zadatak_028"))
+    assert page.tab.locator(FORMULAS).count() == 3
+    field = page.tab.locator(FORMULAS).first
+    assert field.locator(".mfrac").count() == 2 and "V/m" in field.inner_text()
+    # the label is still text, in front of the formula
+    assert page.tab.evaluate("() => document.querySelector('#output pre').firstChild.data"
+                             ) == "Polje u tački M(0, 0, z): "
+
+
+def test_only_results_are_formulas(page):
+    out = page.run(POTENTIAL + "print(len(str(V)))\nprint(str(V)[:5])\nprint('a = 1')")
+    assert out.split() == [str(len(V)), *V[:5].split(), "a", "=", "1"]
+    assert page.tab.locator(FORMULAS).count() == 0
+
+
+def test_many_results_keep_their_order_and_the_page_responds(page):
+    page.start(POTENTIAL + "for i in range(5000): print(i, s.V(at=(i + 1, 0, 0)))")
+    longest = page.tab.evaluate("""async () => {
+        let longest = 0, before = performance.now();
+        while (document.body.dataset.state === 'running') {
+            await new Promise(done => setTimeout(done, 10));
+            const now = performance.now();
+            longest = Math.max(longest, now - before);
+            before = now;
+        }
+        return longest;
+    }""")
+    assert longest < 1000       # ms without an answer
+    assert page.tab.locator(FORMULAS).count() == 200
+    lines = [line for line in page.output.splitlines() if " V = " in line]
+    numbers = [int(line.split()[0]) for line in lines]
+    assert numbers == list(range(len(numbers))) and len(numbers) > 2000
+
+
+def test_what_katex_cannot_draw_is_text(page):
+    out = page.run("from fieldlab import ScalarResult\n"
+                   "before = ScalarResult.full_latex\n"
+                   "ScalarResult.full_latex = lambda self: r'\\frac{'\n"
+                   "print('pre', ScalarResult('V', 'V', 1.0), 'posle')\n"
+                   "ScalarResult.full_latex = before")
+    assert out.strip() == "pre V = 1.00e+00 V posle"
+    assert page.tab.locator(FORMULAS).count() == 0
+
+
+def test_a_number_goes_below_a_formula_that_fills_the_line(page):
+    page.run(source("zadatak_009"))
+    field, size = page.tab.locator(FORMULAS).nth(0), page.tab.locator(FORMULAS).nth(1)
+    assert field.evaluate("one => one.scrollWidth <= one.clientWidth")      # nothing is hidden
+    rows = "one => [...one.querySelectorAll('.katex-base')].map(e => e.offsetTop)"
+    formula, number = field.evaluate(rows)
+    assert number > formula
+    assert size.evaluate("one => one.className") == "formula"       # this one fits
+
+
+def test_a_wide_formula_scrolls_and_the_page_does_not(new_page):
+    page = new_page(viewport={"width": 390, "height": 844}, has_touch=True)
+    page.run(source("zadatak_028"))
+    wide, small = page.tab.locator(FORMULAS).nth(0), page.tab.locator(FORMULAS).nth(1)
+    scrolled = "one => { one.scrollLeft = 1000; return one.scrollLeft }"
+    assert wide.evaluate(scrolled) > 0 and small.evaluate(scrolled) == 0
+    assert page.tab.evaluate("() => document.documentElement.scrollWidth") <= 390
+    assert page.tab.evaluate("() => { const box = document.querySelector('#output');"
+                             " return box.scrollWidth - box.clientWidth }") == 0
+    page.tab.set_viewport_size({"width": 1400, "height": 900})      # the phone is turned
+    page.frames()
+    assert wide.evaluate(scrolled) == 0
+
+
+def copied(page, start, end):
+    """What is copied when the selection goes from ``start`` to ``end``: JavaScript for a node and
+    an offset in it."""
+    return page.tab.evaluate(f"""() => {{
+        const output = document.querySelector('#output');
+        const formulas = [...output.querySelectorAll('.formula')];
+        getSelection().setBaseAndExtent({start}, {end});
+        const event = new ClipboardEvent('copy', {{clipboardData: new DataTransfer(),
+                                                   bubbles: true, cancelable: true}});
+        output.dispatchEvent(event);
+        return event.defaultPrevented ? event.clipboardData.getData('text/plain') : null;
+    }}""")
+
+
+def test_formulas_are_copied_as_text(page):
+    page.run(POTENTIAL + "print('prvi')\nprint(f'Potencijal: {V}')\nprint(V)\nprint('kraj')")
+    everything = f"prvi\nPotencijal: {V}\n{V}\nkraj"
+    assert copied(page, "output, 0", "output, output.childNodes.length").strip() == everything
+    inside = "formulas[0].querySelector('.mfrac'), 0"
+    assert copied(page, inside, "formulas[1], 0").startswith(f"{V}\n")     # from inside one
+    assert copied(page, inside, "formulas[0].querySelector('.katex-html'), 1") == V
+    text = "output.firstChild.firstChild"
+    assert copied(page, f"{text}, 0", f"{text}, 4") is None     # the browser copies it by itself
+    assert page.tab.locator(".copied").count() == 0
+
+
 # -- errors ---------------------------------------------------------------------------------------
 def test_an_error_names_the_students_line(page):
     out = page.run("from fieldlab import System\nprint('pre')\n\nSystem().view()\n")

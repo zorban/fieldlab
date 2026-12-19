@@ -26,6 +26,10 @@ from fieldlab.symbolic import CONSTANTS, ParamSymbol, VarSymbol
 
 NUMERIC_ONLY_NOTE = "no closed form; numeric value only"
 
+#: Called with a result and its text whenever a result is turned into text; None for nobody. The
+#: web page learns from it which printed lines are formulas (change formulas-online, design D1).
+on_text: Callable[[Result, str], None] | None = None
+
 #: Evaluator: maps {var name: float or array} to the values (shape (N,) or (N, 3)).
 Evaluator = Callable[[Mapping[str, np.ndarray]], np.ndarray]
 
@@ -124,20 +128,37 @@ class Result:
     def _latex_number(self) -> str:
         raise NotImplementedError
 
-    def _repr_latex_(self) -> str:
-        unit = rf"\,\mathrm{{{self.unit}}}" if self.unit else ""
-        parts = [self.name]
+    def full_latex(self) -> str | None:
+        """The whole printed line as LaTeX: name, formula, number and unit.
+
+        None when the line is an explanation in words: no formula and no single number. The braces
+        let a long line break only before the number."""
+        unit = rf"\mathrm{{{self.unit}}}"
+        if self._value is None:
+            if self.formula is None:
+                return None
+            return rf"{{{self.name} = {flatex(self.formula)}}}\;\;[{unit}]"
+        number = self._latex_number() + (rf"\,{unit}" if self.unit else "")
         if self.formula is not None:
-            parts.append(flatex(self.formula))
-        if self._value is not None:
-            parts.append(self._latex_number() + unit)
-        return "$" + " = ".join(parts) + "$"
+            return rf"{{{self.name} = {flatex(self.formula)}}} = {{{number}}}"
+        note = rf"\;\;\text{{({NUMERIC_ONLY_NOTE})}}" if self.numeric_only else ""
+        return f"{{{self.name} = {number}}}{note}"
+
+    def _repr_latex_(self) -> str | None:
+        tex = self.full_latex()
+        return None if tex is None else f"${tex}$"
 
     # -- text -------------------------------------------------------------------------------------
     def _number_text(self) -> str:
         raise NotImplementedError
 
     def __str__(self) -> str:
+        text = self._text()
+        if on_text is not None:
+            on_text(self, text)
+        return text
+
+    def _text(self) -> str:
         head = f"{self.name} = "
         if self._value is None:  # depends on a Var
             if self.formula is None:
@@ -154,7 +175,7 @@ class Result:
         return head + number
 
     def __repr__(self) -> str:
-        return f"<{type(self).__name__} {self}>"
+        return f"<{type(self).__name__} {self._text()}>"
 
 
 class ScalarResult(Result):
@@ -266,7 +287,7 @@ def _latex_float(value: float) -> str:
     if value == 0:
         return "0"
     mantissa, exponent = f"{value:.2e}".split("e")
-    return rf"{mantissa} \cdot 10^{{{int(exponent)}}}"
+    return rf"{mantissa} \cdot 10^{{{int(exponent)}}}" if int(exponent) else mantissa
 
 
 def _to_number(expr):

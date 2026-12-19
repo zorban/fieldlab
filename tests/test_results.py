@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 import sympy
 
+from fieldlab import results
 from fieldlab.errors import InvalidInputError
 from fieldlab.printing import piecewise
 from fieldlab.results import NUMERIC_ONLY_NOTE, ScalarResult, VectorResult, format_number
@@ -42,14 +43,21 @@ def test_formula_and_number():
     V = ScalarResult("V", "V", 8.98755, formula, params={**Q.params, **r.params})
     assert str(V) == "V = Q/(4·π·ε₀·r) = 8.99e+00 V"
     assert V.formula_value() == pytest.approx(8.98755, rel=1e-5)
-    assert r"\varepsilon_{0}" in V.latex()
-    assert V._repr_latex_().startswith("$V = ")
+    assert V.latex() == r"\frac{Q}{4 \pi \varepsilon_{0} r}"
+    assert V._repr_latex_() == rf"${{V = {V.latex()}}} = {{8.99\,\mathrm{{V}}}}$"
 
 
 def test_numeric_only_note():
     E = VectorResult("E", "V/m", np.array([1.0, 2.0, 3.0]), numeric_only=True)
     assert str(E).endswith(f"({NUMERIC_ONLY_NOTE})")
-    assert r"1.00 \cdot 10^{0}" in E.latex()
+    assert E.latex() == r"\left(1.00,\ 2.00,\ 3.00\right)"
+    assert E.full_latex() == (rf"{{E = {E.latex()}\,\mathrm{{V/m}}}}"
+                              rf"\;\;\text{{({NUMERIC_ONLY_NOTE})}}")
+
+
+def test_full_latex_of_a_number():
+    F = VectorResult("F", "N", np.array([0.0, -8.0414e-11, 0.0]))
+    assert F.full_latex() == r"{F = \left(0,\ -8.04 \cdot 10^{-11},\ 0\right)\,\mathrm{N}}"
 
 
 def test_vector_formula_components_keep_formula():
@@ -73,6 +81,23 @@ def _var_result():
 
 def test_var_result_prints_formula():
     assert str(_var_result()) == "E = (x^2, 0, 0)  [V/m]"
+    assert _var_result().full_latex() == r"{E = \left(x^{2},\ 0,\ 0\right)}\;\;[\mathrm{V/m}]"
+
+
+def test_a_line_in_words_has_no_latex():
+    V = ScalarResult("V", "V", None, variables=("x",), numeric_only=True)
+    assert "evaluate it with" in str(V)
+    assert V.full_latex() is None and V._repr_latex_() is None
+
+
+def test_on_text_hears_of_every_text_but_not_of_repr(monkeypatch):
+    V, heard = ScalarResult("V", "V", 8.9875), []
+    text = str(V)
+    monkeypatch.setattr(results, "on_text", lambda result, text: heard.append((result, text)))
+    assert [str(V), f"{V}", "{}".format(V), "%s" % V] == [text] * 4     # noqa: UP031, UP032
+    assert heard == [(V, text)] * 4
+    assert repr(V) == repr([V])[1:-1] == f"<ScalarResult {text}>"
+    assert len(heard) == 4
 
 
 def test_var_result_evaluates_at_a_value():

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from fieldlab import settings
+from fieldlab import results, settings
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -26,14 +26,19 @@ def run(monkeypatch):
         assert messages[-1] == {"type": "done"}
         return messages[:-1]
 
-    run.limit = runner.OUTPUT_LIMIT
+    run.limit, run.formulas = runner.OUTPUT_LIMIT, runner.FORMULA_LIMIT
     limit = settings.formula_time_limit
     yield run
     settings.formula_time_limit = limit
 
 
 def printed(messages):
-    return "".join(m["text"] for m in messages if m["type"] == "out")
+    return "".join(m["text"] for m in messages if m["type"] in ("out", "formula"))
+
+
+def pieces(messages):
+    """Printed text as it is, and the texts of formulas in a tuple."""
+    return [(m["text"],) if m["type"] == "formula" else m["text"] for m in messages]
 
 
 def error(messages):
@@ -115,3 +120,104 @@ def test_exit_ends_a_program_without_an_error(run):
 
 def test_input_explains_itself(run):
     assert "input() does not work" in error(run("a = input('a = ')"))["message"]
+
+
+# -- results as formulas --------------------------------------------------------------------------
+SETUP = """from fieldlab import Param, PointCharge, System, Var
+Q, r = Param("Q", 1e-9), Param("r", 1)
+s = System()
+s.add(PointCharge(Q))
+V, E = s.V(at=(r, 0, 0)), s.E(at=(r, 0, 0)).x
+"""
+V = "V = Q/(4·π·ε₀·r) = 8.99e+00 V"
+E = "E_x = Q/(4·π·ε₀·r^2) = 8.99e+00 V/m"
+
+
+def test_a_result_in_a_labelled_line_is_a_formula(run):
+    (label, formula, end) = run(SETUP + "print(f'Potencijal: {V}')")
+    assert label == {"type": "out", "text": "Potencijal: "} and end["text"] == "\n"
+    assert formula == {"type": "formula", "text": V,
+                       "tex": r"{V = \frac{Q}{4 \pi \varepsilon_{0} r}} = {8.99\,\mathrm{V}}"}
+
+
+@pytest.mark.parametrize("program, expected", [
+    ("print(V)", [(V,), "\n"]),
+    ("print('a', V, 'b')", ["a", " ", (V,), " ", "b", "\n"]),
+    ("print(f'{V}; {E}')", [(V,), "; ", (E,), "\n"]),
+    ("print(f'{V}, {V}')", [(V,), ", ", (V,), "\n"]),
+    ("lines = [str(E), str(V)]\nprint('\\n'.join(lines))", [(E,), "\n", (V,), "\n"]),
+    ("print(len(str(V)), str(V)[:5])", [str(len(V)), " ", V[:5], "\n"]),
+    ("print(str(V).replace('Q', 'q'))", [V.replace("Q", "q"), "\n"]),
+    ("print([V])", [f"[<ScalarResult {V}>]", "\n"]),
+    ("print(f'{V}olt')", [f"{V}olt", "\n"]),
+    ("import sys\nprint(V, file=sys.stderr)", [(V,), "\n"]),
+])
+def test_which_text_is_a_formula(run, program, expected):
+    assert pieces(run(SETUP + program)) == expected
+
+
+def test_a_result_is_not_found_inside_another(run):
+    # "V = 1.00e+00 V" begins the second line too
+    out = run("from fieldlab import ScalarResult\nV = ScalarResult('V', 'V', 1.0)\n"
+              "print(V)\nprint('V = 1.00e+00 V/m')\nprint('UV = 1.00e+00 V')")
+    assert pieces(out) == [("V = 1.00e+00 V",), "\n", "V = 1.00e+00 V/m", "\n", "UV = 1.00e+00 V",
+                           "\n"]
+
+
+def test_a_line_in_words_stays_text(run):
+    out = run("from fieldlab import ScalarResult\n"
+              "print(ScalarResult('V', 'V', None, variables=('x',), numeric_only=True))")
+    assert [m["type"] for m in out] == ["out", "out"] and "evaluate it with" in printed(out)
+
+
+def test_only_the_first_results_are_formulas(run):
+    out = run(SETUP + "for i in range(1500): print(i, s.V(at=(i + 1, 0, 0)))")
+    shown = [m for m in out if m["type"] == "formula"]
+    assert len(shown) == run.formulas
+    lines = printed(out).splitlines()
+    assert len(lines) == 1500 and [int(line.split()[0]) for line in lines] == list(range(1500))
+    assert shown[-1]["text"] in lines[run.formulas - 1]
+
+
+def test_results_that_are_never_printed_do_not_pile_up(run):
+    out = run(SETUP + "first = str(V)\nfor i in range(1200): str(s.V(at=(i + 2, 0, 0)))\n"
+              "print(first)\nprint(V)")
+    assert pieces(out) == [V, "\n", (V,), "\n"]
+
+
+def test_a_very_long_formula_stays_text(run):
+    out = run(SETUP + "x = Var('x')\nfor i in range(1, 41): s.add(PointCharge(Q, at=(0, i*r, 0)))\n"
+              "print(s.V(at=(x, 0, 0)))")
+    assert [m["type"] for m in out] == ["out", "out"] and len(printed(out)) > 1000
+
+
+def test_a_result_cut_by_the_limit_stays_text(run):
+    out = run(SETUP + f"print('a' * {run.limit - 10}, end='')\nprint(V)")
+    assert [m["type"] for m in out] == ["out", "out", "limit"]
+    assert printed(out).endswith("a" + V[:10])
+
+
+def test_trouble_with_latex_leaves_the_text(run, monkeypatch):
+    monkeypatch.setattr(results.ScalarResult, "full_latex", lambda self: 1 / 0)
+    assert pieces(run(SETUP + "print(V)\nprint('dalje')")) == [V, "\n", "dalje", "\n"]
+
+
+def test_nobody_listens_after_a_run(run):
+    run(SETUP + "print(V)")
+    assert results.on_text is None
+    run("1 / 0")
+    assert results.on_text is None
+
+
+@pytest.mark.parametrize("path", sorted((ROOT / "examples").glob("zadatak_*.py")),
+                         ids=lambda path: path.stem)
+def test_examples_print_the_same_text_with_formulas(run, path, capsys):
+    out = run(path.read_text(encoding="utf-8"))
+    module_spec = importlib.util.spec_from_file_location(path.stem, path)
+    module = importlib.util.module_from_spec(module_spec)
+    module_spec.loader.exec_module(module)
+    made = module.make_system()
+    for label, result in module.results(*(made if isinstance(made, tuple) else (made,))).items():
+        print(f"{label}: {result}")
+    assert printed(out) == capsys.readouterr().out
+    assert any(m["type"] == "formula" for m in out)
